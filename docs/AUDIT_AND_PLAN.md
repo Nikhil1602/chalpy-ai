@@ -240,3 +240,8 @@ Goal: the app must cost nothing to operate (portfolio project).
 - **Preview:** launcher logo sized correctly (dynamic Tailwind classes replaced).
 - **README** rewritten: features, stack, architecture diagram, Supabase setup (pgvector + bucket), env vars, embed usage, Vercel deployment.
 - **Verified on Next 16.4.3:** typecheck, lint 0, build; 25/25 API checks; all pages render server- and client-side; robots/sitemap/OG/widget public, dashboard pages protected; embed on a separate-origin page (76px closed, `ChalpyWidget.open()` → 380×640, host Escape closes); deleted-user session → 401 → signed out; database left clean.
+
+### Deployment fix (2026-11-05)
+- **Vercel build failure reproduced** (fresh clone, `npm ci --ignore-scripts` like Vercel's newer npm, no env vars): `next build` imports every API route while collecting page data, and `lib/mail.ts` / `lib/supabase.ts` created their clients at import time, so a missing `RESEND_API_KEY` or Supabase variable for that deployment (e.g. Preview deployments when variables are scoped to Production) crashed the whole build.
+- **Fix:** Resend and Supabase clients are created on first use. Missing Resend config now just logs and skips the email; missing Supabase config throws a clear error only when storage is used. Build verified with zero env vars.
+- The `install-scripts ... not yet covered by allowScripts` warnings are harmless here: `npm run build` runs `prisma generate` itself, and onnxruntime-node's script only installs optional extras (GPU builds). Largest functions ≈ 96 MB (limit 250 MB).
