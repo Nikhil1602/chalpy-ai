@@ -268,12 +268,13 @@ export interface StatCardProps {
 }
 
 export interface GuardrailHookTypes {
-    isGuardrailLoading: Boolean;
+    isGuardrailLoading: boolean;
+    isGuardrailSaving: boolean;
     guardrails: [] | GuardrailRule[];
     getAllGuardrails: () => Promise<void>;
-    addGuardrail: (rule: Omit<GuardrailRule, "id" | "enabled">) => Promise<void>;
-    updateGuardrail: (id: string, updates: Partial<GuardrailRule>) => Promise<void>;
-    deleteGuardrail: (id: string) => Promise<void>;
+    addGuardrail: (rule: Omit<GuardrailRule, "id" | "enabled">) => Promise<boolean>;
+    updateGuardrail: (id: string, updates: Partial<GuardrailRule>) => Promise<boolean>;
+    deleteGuardrail: (id: string) => Promise<boolean>;
 }
 
 export interface ChatbotHookTypes {
@@ -286,6 +287,7 @@ export interface ChatbotHookTypes {
     handleSaveAdd: ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
     handleSaveUpdate: ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string; selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
     isChatbotsLoading: boolean;
+    isSaving: boolean;
     formData: Partial<Chatbot>;
     setFormData: Dispatch<SetStateAction<Partial<Chatbot>>>;
 }
@@ -304,6 +306,12 @@ export interface KnowledgeBaseHookTypes {
     handleDrop: (e: React.DragEvent) => void;
     removeFile: (id: string) => Promise<void>;
     removeSelectedFile: () => Promise<void>;
+    loadFiles: (silent?: boolean) => Promise<void>;
+    isFilesLoading: boolean;
+    isUploading: boolean;
+    isDeleting: boolean;
+    retryingIds: Set<string>;
+    retryFile: (id: string) => Promise<void>;
     toggleAllFiles: () => void;
     toggleSelectFile: (id: string) => void;
 }
@@ -312,12 +320,13 @@ export interface WorkspaceContextType {
     currentWorkspace: Workspace | null;
     isWorkspaceLoading: boolean;
     setCurrentWorkspace: Dispatch<SetStateAction<Workspace | null>>;
-    isGuardrailLoading: Boolean;
+    isGuardrailLoading: boolean;
+    isGuardrailSaving: boolean;
     guardrails: [] | GuardrailRule[];
     getAllGuardrails: () => Promise<void>;
-    addGuardrail: (rule: Omit<GuardrailRule, "id" | "enabled">) => Promise<void>;
-    updateGuardrail: (id: string, updates: Partial<GuardrailRule>) => Promise<void>;
-    deleteGuardrail: (id: string) => Promise<void>;
+    addGuardrail: (rule: Omit<GuardrailRule, "id" | "enabled">) => Promise<boolean>;
+    updateGuardrail: (id: string, updates: Partial<GuardrailRule>) => Promise<boolean>;
+    deleteGuardrail: (id: string) => Promise<boolean>;
     chatbots: Chatbot[];
     getAllChatbots: () => Promise<void>;
     addChatbot: (chatbot: Chatbot) => Promise<any>;
@@ -327,6 +336,7 @@ export interface WorkspaceContextType {
     handleSaveAdd: ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
     handleSaveUpdate: ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string; selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<any>;
     isChatbotsLoading: boolean;
+    isSaving: boolean;
     formData: Partial<Chatbot>;
     fetchBot: (id: string, cb: (data: any) => void) => Promise<void>;
     resetForm: () => void;
@@ -344,15 +354,26 @@ export interface WorkspaceContextType {
     handleDrop: (e: React.DragEvent) => void;
     removeFile: (id: string) => Promise<void>;
     removeSelectedFile: () => Promise<void>;
+    loadFiles: (silent?: boolean) => Promise<void>;
+    isFilesLoading: boolean;
+    isUploading: boolean;
+    isDeleting: boolean;
+    retryingIds: Set<string>;
+    retryFile: (id: string) => Promise<void>;
     toggleAllFiles: () => void;
     toggleSelectFile: (id: string) => void;
 }
+
+export type KnowledgeFileStatus = 'processing' | 'ready' | 'failed';
 
 export interface KnowledgeFile {
     id: string;
     name: string;
     size: number;
     type: string;
+    status?: KnowledgeFileStatus;
+    createdAt?: string;
+    enabled?: boolean;
 }
 
 export interface KnowledgeStepProps {

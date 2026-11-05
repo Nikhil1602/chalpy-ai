@@ -4,9 +4,10 @@ import { Bot, MessageSquare, Upload, Code2, Shield, Brain } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import useToast from './useToast';
 
-const useStepper = ({ isNew, formData }: { isNew: boolean, formData: any }) => {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const useStepper = ({ isNew, formData, initialStep = 0 }: { isNew: boolean, formData: any, initialStep?: number }) => {
 
-    const [currentStep, setCurrentStep] = useState<number>(0);
+    const [currentStep, setCurrentStep] = useState<number>(initialStep);
     const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set(isNew ? [] : [0, 1, 2, 3, 4, 5]));
     const { showToast } = useToast();
     const steps = [

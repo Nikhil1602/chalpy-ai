@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,23 +11,39 @@ import { Plus, X } from 'lucide-react';
 import { SystemPromptStepProps } from '@/types';
 import { constraintSuggestions, personaTemplates, responseFormats } from '@/lib/constants';
 
+const CONSTRAINT_PREFIX = 'CONSTRAINT: ';
+
 export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepProps) {
 
     const [showPersona, setShowPersona] = useState(false);
     const [showConstraints, setShowConstraints] = useState(false);
     const [showFormat, setShowFormat] = useState(false);
     const [customConstraint, setCustomConstraint] = useState('');
-    const [addedConstraints, setAddedConstraints] = useState<string[]>([]);
+    const [pendingPersona, setPendingPersona] = useState<string | null>(null);
+
+    // Chips are read from the prompt itself, so they survive reloads and stay in sync with manual edits.
+    const addedConstraints = systemPrompt
+        .split('\n')
+        .filter(line => line.startsWith(CONSTRAINT_PREFIX))
+        .map(line => line.slice(CONSTRAINT_PREFIX.length).trim());
 
     const appendToPrompt = (text: string) => {
-        onChange(systemPrompt ? `${systemPrompt}\n\n${text}` : text);
+        onChange(systemPrompt.trim() ? `${systemPrompt.trimEnd()}\n\n${text}` : text);
     };
 
     const addConstraint = (constraint: string) => {
-        if (!addedConstraints.includes(constraint)) {
-            setAddedConstraints([...addedConstraints, constraint]);
-            appendToPrompt(`CONSTRAINT: ${constraint}`);
-        }
+        if (!addedConstraints.includes(constraint)) appendToPrompt(`${CONSTRAINT_PREFIX}${constraint}`);
+    };
+
+    const removeConstraint = (constraint: string) => {
+        const lines = systemPrompt.split('\n').filter(line => line.trim() !== `${CONSTRAINT_PREFIX}${constraint}`);
+        onChange(lines.join('\n').replace(/\n{3,}/g, '\n\n').trim());
+    };
+
+    const applyPersona = (prompt: string) => {
+        onChange(prompt);
+        setPendingPersona(null);
+        setShowPersona(false);
     };
 
     return (
@@ -41,26 +56,27 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Textarea className="min-h-[300px] font-mono text-sm" placeholder="You are a helpful AI assistant..." value={systemPrompt} onChange={(e) => onChange(e.target.value)} />
+                    <Textarea aria-label="System prompt" className="min-h-[240px] sm:min-h-[300px] font-mono text-sm" placeholder="You are a helpful AI assistant..." value={systemPrompt} onChange={(e) => onChange(e.target.value)} />
+                    <p className="mt-1.5 text-right text-xs text-gray-500">{systemPrompt.length.toLocaleString()} characters</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                        <Badge variant="outline" className="cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors" onClick={() => setShowPersona(true)}>
+                        <button type="button" onClick={() => setShowPersona(true)} className="inline-flex items-center rounded-full border border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-300 cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
                             <Plus className="w-3 h-3 mr-1" /> Add persona template
-                        </Badge>
-                        <Badge variant="outline" className="cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors" onClick={() => setShowConstraints(true)}>
+                        </button>
+                        <button type="button" onClick={() => setShowConstraints(true)} className="inline-flex items-center rounded-full border border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-300 cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
                             <Plus className="w-3 h-3 mr-1" /> Add constraints
-                        </Badge>
-                        <Badge variant="outline" className="cursor-pointer hover:bg-primary/10 hover:border-orange-500/40 transition-colors" onClick={() => setShowFormat(true)}>
+                        </button>
+                        <button type="button" onClick={() => setShowFormat(true)} className="inline-flex items-center rounded-full border border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-300 cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
                             <Plus className="w-3 h-3 mr-1" /> Add response format
-                        </Badge>
+                        </button>
                     </div>
 
                     {/* Added constraints tags */}
                     {addedConstraints.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-1.5">
-                            {addedConstraints.map((c, i) => (
-                                <motion.span key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-orange-500/10 text-orange-500">
-                                    {c.slice(0, 40)}...
-                                    <button onClick={() => { setAddedConstraints(addedConstraints.filter((_, idx) => idx !== i)); }}>
+                            {addedConstraints.map((c) => (
+                                <motion.span key={c} initial={{ scale: 0 }} animate={{ scale: 1 }} title={c} className="inline-flex max-w-full items-center gap-1 text-xs pl-2.5 pr-1 py-0.5 rounded-full bg-orange-500/10 text-orange-400">
+                                    <span className="truncate">{c.length > 40 ? `${c.slice(0, 40)}…` : c}</span>
+                                    <button type="button" aria-label={`Remove constraint: ${c}`} className="rounded-full p-1 hover:bg-orange-500/20 cursor-pointer" onClick={() => removeConstraint(c)}>
                                         <X className="w-3 h-3" />
                                     </button>
                                 </motion.span>
@@ -71,19 +87,28 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
             </Card>
 
             {/* Persona Template Dialog */}
-            <Dialog open={showPersona} onOpenChange={setShowPersona}>
+            <Dialog open={showPersona} onOpenChange={(o) => { setShowPersona(o); if (!o) setPendingPersona(null); }}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>Choose a Persona Template</DialogTitle>
+                        <DialogTitle className="text-gray-200">Choose a persona template</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 max-h-[400px] overflow-y-auto hide-scrollbar">
                         {personaTemplates.map((tmpl) => (
-                            <button key={tmpl.name} onClick={() => { onChange(tmpl.prompt); setShowPersona(false); }} className="w-full text-left cursor-pointer p-4 rounded-xl border border-gray-500 hover:border-orange-500/40 hover:bg-orange-500/5 transition-all">
+                            <button key={tmpl.name} onClick={() => (systemPrompt.trim() && systemPrompt.trim() !== tmpl.prompt.trim() ? setPendingPersona(tmpl.prompt) : applyPersona(tmpl.prompt))} className="w-full text-left cursor-pointer p-4 rounded-xl border border-gray-500 hover:border-orange-500/40 hover:bg-orange-500/5 transition-all">
                                 <p className="font-semibold text-white">{tmpl.name}</p>
                                 <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{tmpl.prompt}</p>
                             </button>
                         ))}
                     </div>
+                    {pendingPersona && (
+                        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                            <p className="text-amber-300">This replaces your current system prompt.</p>
+                            <div className="mt-2 flex gap-2">
+                                <Button size="sm" className="bg-amber-500 hover:bg-amber-600 text-black cursor-pointer" onClick={() => applyPersona(pendingPersona)}>Replace prompt</Button>
+                                <Button size="sm" className="bg-gray-700 hover:bg-gray-800 text-white cursor-pointer" onClick={() => setPendingPersona(null)}>Keep mine</Button>
+                            </div>
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
 
@@ -91,7 +116,7 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
             <Dialog open={showConstraints} onOpenChange={setShowConstraints}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>Add Constraints</DialogTitle>
+                        <DialogTitle className="text-gray-200">Add constraints</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto hide-scrollbar">
                         {constraintSuggestions.map((c, i) => (
@@ -101,7 +126,7 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
                         ))}
                     </div>
                     <div className="flex gap-2 mt-2">
-                        <Input placeholder="Add custom constraint..." value={customConstraint} onChange={(e) => setCustomConstraint(e.target.value)} />
+                        <Input aria-label="Custom constraint" placeholder="Add custom constraint..." value={customConstraint} onChange={(e) => setCustomConstraint(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && customConstraint.trim()) { e.preventDefault(); addConstraint(customConstraint.trim()); setCustomConstraint(''); } }} />
                         <Button size="sm" className='bg-orange-500 text-white hover:bg-orange-800 cursor-pointer p-4' onClick={() => { if (customConstraint.trim()) { addConstraint(customConstraint.trim()); setCustomConstraint(''); } }}>
                             Add
                         </Button>

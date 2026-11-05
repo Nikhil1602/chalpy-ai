@@ -1,47 +1,63 @@
+"use client";
+
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Bot, MessageCircle, MoreVertical, Play, Settings, Trash } from 'lucide-react';
+import { Bot, Cpu, MoreVertical, Pencil, Play, Trash } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
+import { aiPlatforms } from '@/lib/constants';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ChatbotCardProps } from '@/types';
 import Link from "next/link";
 
+const statusColors: Record<string, string> = {
+    active: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+    draft: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+    paused: 'bg-gray-500/10 text-gray-400 border-gray-500/30',
+};
+
+const toneColors: Record<string, string> = {
+    professional: 'border-blue-500/60',
+    friendly: 'border-green-500/60',
+    casual: 'border-yellow-500/60',
+    formal: 'border-red-500/60',
+};
+
 export function ChatbotCard({ deleteChatbot, chatbot, index }: ChatbotCardProps) {
 
-    const statusColors = {
-        active: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-        draft: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-        paused: 'bg-muted text-muted-foreground border-border',
-    };
+    const [confirmOpen, setConfirmOpen] = useState(false);
+
+    const status = chatbot.configuration?.status ?? 'active';
+    const platform = aiPlatforms.find(p => p.id === chatbot.provider);
+    const modelLabel = platform?.models.find(m => m.value === chatbot.model)?.label ?? chatbot.model;
 
     return (
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: index * 0.1 }}>
-            <Card className="group">
-                <CardContent className="px-6">
-                    <div className="flex items-start justify-between mb-2">
-                        <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-xl bg-orange-500/20 flex items-center justify-center group-hover:shadow-glow transition-shadow">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: Math.min(index, 6) * 0.06 }}>
+            <Card className="group h-full">
+                <CardContent className="px-4 sm:px-6 flex flex-col h-full">
+                    <div className="flex items-start justify-between gap-3 mb-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-12 h-12 shrink-0 rounded-xl bg-orange-500/20 flex items-center justify-center">
                                 <Bot className="w-6 h-6 text-orange-500" />
                             </div>
-                            <div>
-                                <h3 className="font-semibold text-foreground transition-colors">
-                                    {chatbot.name}
-                                </h3>
-                                <p className="text-sm text-gray-500">{chatbot.role}</p>
+                            <div className="min-w-0">
+                                <h3 className="font-semibold text-foreground truncate">{chatbot.name}</h3>
+                                <p className="text-sm text-gray-500 truncate">{chatbot.role}</p>
                             </div>
                         </div>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="cursor-pointer bg-orange-500/20 hover:bg-orange-500/50 ">
+                                <Button variant="ghost" size="icon" aria-label={`More actions for ${chatbot.name}`} className="cursor-pointer shrink-0 bg-orange-500/20 hover:bg-orange-500/40">
                                     <MoreVertical className="w-4 h-4" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent className='bg-gray-900 border-none'>
+                            <DropdownMenuContent align="end" className='bg-gray-900 border-gray-800'>
                                 <DropdownMenuGroup>
-                                    <DropdownMenuItem onClick={() => deleteChatbot(chatbot.id)} className='hover:bg-gray-800 cursor-pointer'>
-                                        <Trash className="w-4 h-4 mr-2 text-white" />
+                                    <DropdownMenuItem onSelect={() => setConfirmOpen(true)} className='text-red-400 focus:text-red-300 focus:bg-red-500/10 cursor-pointer'>
+                                        <Trash className="w-4 h-4 mr-2" />
                                         Delete
                                     </DropdownMenuItem>
                                 </DropdownMenuGroup>
@@ -49,42 +65,44 @@ export function ChatbotCard({ deleteChatbot, chatbot, index }: ChatbotCardProps)
                         </DropdownMenu>
                     </div>
 
-                    <p className="text-sm text-gray-500 mb-4 line-clamp-2">
-                        {chatbot.description}
+                    <p className="text-sm text-gray-500 mb-4 line-clamp-2 min-h-[2.5rem]">
+                        {chatbot.description || 'No description'}
                     </p>
 
-                    <div className="flex items-center gap-2 mb-4">
-                        <Badge variant="outline" className={cn('capitalize', statusColors[chatbot.configuration?.status])}>
-                            {chatbot.configuration?.status}
-                        </Badge>
-                        <Badge variant="outline" className={cn('capitalize border-orange-500', chatbot.tone === 'professional' ? 'border-blue-500' : chatbot.tone === 'friendly' ? 'border-green-500' : chatbot.tone === 'casual' ? 'border-yellow-500' : 'border-red-500')}>
-                            {chatbot.tone}
-                        </Badge>
-                        {chatbot.enableMemory && <Badge className='border-orange-500' variant="outline">Memory</Badge>}
+                    <div className="flex flex-wrap items-center gap-2 mb-4">
+                        <Badge variant="outline" className={cn('capitalize', statusColors[status])}>{status}</Badge>
+                        <Badge variant="outline" className={cn('capitalize', toneColors[chatbot.tone] ?? 'border-gray-600')}>{chatbot.tone}</Badge>
+                        {chatbot.enableMemory && <Badge className='border-orange-500/60' variant="outline">Memory</Badge>}
                     </div>
 
-                    <div className="flex items-center justify-between pt-4 border-t border-border">
-                        <div className="flex items-center gap-2 text-sm text-gray-500">
-                            <MessageCircle className="w-4 h-4" />
-                            <span>1.2k conversations</span>
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
+                        <div className="flex items-center gap-2 text-xs text-gray-500 min-w-0">
+                            <Cpu className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{platform?.name ?? chatbot.provider} · {modelLabel}</span>
                         </div>
                         <div className="flex gap-2">
-                            <Link href={`/chatbot/${chatbot.id}/playground`}>
-                                <Button className='cursor-pointer bg-orange-500 hover:bg-orange-600' variant="ghost" size="sm">
-                                    <Play className="w-4 h-4 mr-1" />
-                                    Test
-                                </Button>
-                            </Link>
-                            <Link href={`/chatbot/${chatbot.id}`}>
-                                <Button className='cursor-pointer bg-gray-700 hover:bg-gray-800' variant="ghost" size="sm">
-                                    <Settings className="w-4 h-4 mr-1" />
-                                    Edit
-                                </Button>
-                            </Link>
+                            <Button asChild className='cursor-pointer bg-orange-500 hover:bg-orange-600 text-white' size="sm">
+                                <Link href={`/chatbot/${chatbot.id}/playground`}>
+                                    <Play className="w-4 h-4 mr-1" /> Test
+                                </Link>
+                            </Button>
+                            <Button asChild className='cursor-pointer bg-gray-700 hover:bg-gray-800 text-white' size="sm">
+                                <Link href={`/chatbot/${chatbot.id}`}>
+                                    <Pencil className="w-4 h-4 mr-1" /> Edit
+                                </Link>
+                            </Button>
                         </div>
                     </div>
                 </CardContent>
             </Card>
+
+            <ConfirmDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                title="Delete chatbot?"
+                description={<>&quot;{chatbot.name}&quot; will stop working on every website it is embedded on. This cannot be undone.</>}
+                onConfirm={() => deleteChatbot(chatbot.id)}
+            />
         </motion.div>
     );
 }

@@ -191,3 +191,16 @@ Goal: the app must cost nothing to operate (portfolio project).
 - Running cost: Vercel Hobby + Supabase Free + Resend Free + local embeddings = $0. Chatbot owners bring their own LLM key (Groq is free).
 - Verified: 25/25 end-to-end checks incl. upload → `ready` → grounded answer from the document.
 - Trade-off: the first request on a cold serverless instance spends a few seconds loading the model.
+
+### Phase 2 — done and verified (2026-11-05)
+- **Knowledge base:** per-file status badges (Indexing / Ready / Failed), auto-refresh while indexing, Retry for failed files with a clear reason ("couldn't read any text…", HTTP 422), real upload progress, no fake placeholder rows, delete confirmation with optimistic removal + rollback, extension-based type check, keyboard-accessible drop zone.
+- **Chatbot editor:** creating a bot lands on its Deploy step with the real embed code (no more `data-bot-id="new"`); the save button shows "Saving…" instead of blanking the page; failed saves keep the user's input; embed snippet uses the current origin; removed the fake "API token" panel; new bots default to `active`.
+- **Status enforced:** draft/paused bots are hidden in the widget and `/api/public/chat` returns 403; the owner's playground still works. Deploy step shows a warning with "Set active".
+- **Guardrails:** create/update/delete wait for the API, toasts reflect the real result, dialog stays open on failure, delete confirmation.
+- **Chatbot card:** delete confirmation, real provider/model label (removed fake "1.2k conversations"), no link-inside-button markup.
+- **System prompt:** constraint chips are read from the prompt (persist after reload) and removing one removes its line; persona templates ask before replacing an existing prompt; real buttons instead of clickable badges.
+- **Theme:** logo previews follow the saved theme; logo uploads limited to image types under 250KB.
+- **Playground:** correct memory badge, token card only after a reply, Edit shortcut, mobile layout (chat no longer cut off), source list shows indexing state.
+- **Auth/navigation:** Google/GitHub sign-in now returns to `/dashboard` (it used to land back on `/auth`); signed-in users visiting `/auth` go to the dashboard; `?verified=true` and NextAuth `?error=` codes show readable messages; sidebar account menu with Settings + Sign out.
+- **Layout:** shared `main` gets `min-w-0` (fixed the editor rendering at 570px on a 375px phone); compact step indicator on mobile; page headers wrap.
+- **Verified:** typecheck + build pass; 25/25 API end-to-end checks; browser walkthrough at 375px and desktop (knowledge base, retry, delete confirm, chatbot list, deploy step, set active → save → public widget answers, prompt chips, account menu, sign out, OAuth error toast). All test data removed.

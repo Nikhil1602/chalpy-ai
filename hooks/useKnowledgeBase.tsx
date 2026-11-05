@@ -2,155 +2,96 @@
 
 import { MAX_FILE_SIZE } from '@/lib/constants';
 import { KnowledgeFile } from '@/types';
-import { useRef, useState, useEffect } from 'react'
-import { File, FileImage, FileText } from 'lucide-react';
+import { useRef, useState, useEffect, useCallback } from 'react'
+import { File, FileSpreadsheet, FileText } from 'lucide-react';
 import useToast from '@/hooks/useToast';
+import { apiError } from './useChatbot';
 import axios from 'axios';
+
+const ACCEPTED_EXTENSIONS = ['pdf', 'txt', 'docx', 'csv', 'md'];
+const POLL_MS = 3000;
 
 const useKnowledgeBase = (workspaceId: string = "") => {
 
     const [knowledgeFiles, setKnowledgeFiles] = useState<KnowledgeFile[]>([]);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState<Set<string>>(new Set());
-    const [showLoader, setShowLoader] = useState<boolean>(false);
+    const [isFilesLoading, setFilesLoading] = useState<boolean>(false);
+    const [isUploading, setUploading] = useState<boolean>(false);
+    const [isDeleting, setDeleting] = useState<boolean>(false);
     const [uploadProgress, setUploadProgress] = useState<number>(0);
+    const [retryingIds, setRetryingIds] = useState<Set<string>>(new Set());
     const inputRef = useRef<HTMLInputElement | null>(null);
     const { showToast } = useToast();
 
-    const loadFiles = async () => {
+    /* silent = background refresh (polling) without skeletons or error toasts */
+    const loadFiles = useCallback(async (silent = false) => {
 
         try {
-
-            setShowLoader(true);
+            if (!silent) setFilesLoading(true);
             const resp = await axios.get(`/api/knowledge/files`);
-
-            if (!resp.data.success) return;
-
-            setKnowledgeFiles(resp.data.files);
-
+            if (resp.data.success) setKnowledgeFiles(resp.data.files);
         } catch (error) {
-
             console.error("Failed to load files", error);
-
+            if (!silent) showToast(apiError(error, "Unable to load knowledge base"), "error");
         } finally {
-
-            setShowLoader(false);
-
+            if (!silent) setFilesLoading(false);
         }
 
-    };
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (workspaceId) loadFiles();
+    }, [workspaceId, loadFiles]);
+
+    // Keep refreshing while any file is still being indexed.
+    const hasProcessing = knowledgeFiles.some(f => f.status === 'processing');
+
+    useEffect(() => {
+        if (!hasProcessing) return;
+        const timer = setInterval(() => loadFiles(true), POLL_MS);
+        return () => clearInterval(timer);
+    }, [hasProcessing, loadFiles]);
 
     const getSelectiveFiles = async (ids: string[]) => {
 
         try {
-
-            setShowLoader(true);
-            const reqBody = { knowledgeIds: ids }
-            const resp = await axios.post(`/api/knowledge/files`, reqBody);
-
-            if (!resp.data.success) return [];
-
-            return resp.data.files;
-
+            const resp = await axios.post(`/api/knowledge/files`, { knowledgeIds: ids });
+            return resp.data.success ? resp.data.files : [];
         } catch (error) {
-
             console.error("Failed to load files", error);
-
-        } finally {
-
-            setShowLoader(false);
-
+            return [];
         }
-
-        return [];
-
 
     };
 
-    useEffect(() => {
-        if (workspaceId) loadFiles();
-    }, [workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-    const uploadFiles = async (fileList: FileList) => {
+    const uploadFiles = async (files: File[]) => {
 
         try {
 
             const formData = new FormData();
+            files.forEach((file) => formData.append("files", file));
 
-            Array.from(fileList).forEach((file) => {
-                formData.append("files", file);
-            });
-
-            setShowLoader(true);
+            setUploading(true);
+            setUploadProgress(0);
 
             const resp = await axios.post("/api/upload", formData, {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                },
-                onUploadProgress: (progressEvent) => {
-                    const percent = Math.round(
-                        (progressEvent.loaded * 100) / (progressEvent.total || 1)
-                    );
-                    console.log("Upload progress:", percent);
-                    setUploadProgress(percent);
-                },
+                onUploadProgress: (e) => setUploadProgress(Math.round((e.loaded * 100) / (e.total || 1))),
             });
 
-            const result = resp.data;
-
-            if (!result.success) {
-                showToast("Upload failed", "error");
-                return;
-            }
-
-            loadFiles();
-            showToast("Files uploaded successfully", "success");
+            setKnowledgeFiles(prev => [...resp.data.files, ...prev]);
+            showToast(`${files.length} file${files.length > 1 ? 's' : ''} uploaded — indexing in progress`, "success");
 
         } catch (error) {
 
             console.error("Upload error:", error);
-            showToast("File upload failed", "error");
+            showToast(apiError(error, "File upload failed"), "error");
 
         } finally {
 
-            setShowLoader(false);
-
-        }
-
-    };
-
-    const deleteFiles = async (id: string | string[]) => {
-
-        const ids = typeof id === "string" ? [id] : id;
-
-        const previousFiles = [...knowledgeFiles];
-
-        try {
-
-            setShowLoader(true);
-
-            const resp = await axios.post("/api/upload/delete", { fileIds: [...ids] });
-
-            if (!resp.data.success) {
-
-                setKnowledgeFiles(previousFiles);
-                showToast("Failed to delete files", "error");
-                return;
-
-            }
-
-            showToast(ids.length === 1 ? "File deleted successfully" : "Files deleted successfully", "success");
-
-        } catch (error) {
-
-            console.error("Delete error:", error);
-
-            setKnowledgeFiles(previousFiles);
-            showToast("File deletion failed", "error");
-
-        } finally {
-
-            setShowLoader(false);
+            setUploading(false);
+            setUploadProgress(0);
+            loadFiles(true);
 
         }
 
@@ -158,78 +99,92 @@ const useKnowledgeBase = (workspaceId: string = "") => {
 
     const handleFiles = (fileList: FileList | null) => {
 
-        if (!fileList) return;
-        const newFiles: KnowledgeFile[] = [];
+        if (!fileList || isUploading) return;
+        const accepted: File[] = [];
         const errors: string[] = [];
 
         Array.from(fileList).forEach((f) => {
 
-            if (f.size > MAX_FILE_SIZE) {
-                errors.push(`${f.name} exceeds 10MB limit`);
-                return;
-            }
+            const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
 
-            if (knowledgeFiles.some((ef) => ef.name === f.name && ef.size === f.size)) {
-                errors.push(`${f.name} already added`);
-                return;
+            if (!ACCEPTED_EXTENSIONS.includes(ext)) {
+                errors.push(`${f.name}: unsupported type`);
+            } else if (f.size > MAX_FILE_SIZE) {
+                errors.push(`${f.name} exceeds 10MB`);
+            } else if (knowledgeFiles.some((ef) => ef.name === f.name && ef.size === f.size)) {
+                errors.push(`${f.name} is already uploaded`);
+            } else {
+                accepted.push(f);
             }
-
-            newFiles.push({
-                id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                name: f.name,
-                size: f.size,
-                type: f.type,
-            });
 
         });
 
-        if (errors.length) showToast(errors.join(', '), "error");
-        if (newFiles.length) {
-            setKnowledgeFiles([...knowledgeFiles, ...newFiles]);
-            // showToast(`${newFiles.length} file(s) added`, "success");
-            uploadFiles(fileList);
+        if (errors.length) showToast(errors.join(' · '), "error");
+        if (accepted.length) uploadFiles(accepted);
+
+    };
+
+    const deleteFiles = async (ids: string[]) => {
+
+        if (!ids.length) return;
+        const previous = knowledgeFiles;
+
+        try {
+            setDeleting(true);
+            // Optimistic: hide immediately, roll back on failure.
+            setKnowledgeFiles(prev => prev.filter(f => !ids.includes(f.id)));
+            await axios.post("/api/upload/delete", { fileIds: ids });
+            setSelectedIds(prev => { const n = new Set(prev); ids.forEach(id => n.delete(id)); return n; });
+            showToast(ids.length === 1 ? "File deleted" : `${ids.length} files deleted`, "success");
+        } catch (error) {
+            console.error("Delete error:", error);
+            setKnowledgeFiles(previous);
+            showToast(apiError(error, "File deletion failed"), "error");
+        } finally {
+            setDeleting(false);
         }
 
     };
 
-    const removeFile = async (id: string) => {
+    const removeFile = (id: string) => deleteFiles([id]);
 
-        await deleteFiles(id);
-        setKnowledgeFiles(knowledgeFiles.filter((f) => f.id !== id));
-        setSelectedIds((prev) => { const n = new Set(prev); n.delete(id); return n; });
+    const removeSelectedFile = () => deleteFiles(knowledgeFiles.filter((f) => selectedIds.has(f.id)).map(f => f.id));
 
-    };
+    const retryFile = async (id: string) => {
 
-    const removeSelectedFile = async () => {
+        setRetryingIds(prev => new Set(prev).add(id));
+        setKnowledgeFiles(prev => prev.map(f => (f.id === id ? { ...f, status: 'processing' } : f)));
 
-        await deleteFiles(knowledgeFiles.filter((f) => selectedIds.has(f.id)).map((x: any) => x.id));
-
-        setKnowledgeFiles(knowledgeFiles.filter((f) => !selectedIds.has(f.id)));
-        setSelectedIds(new Set());
+        try {
+            const resp = await axios.post('/api/index-document', { fileId: id });
+            showToast(`Indexed (${resp.data.chunks} sections)`, "success");
+        } catch (error) {
+            showToast(apiError(error, "Indexing failed again. Check that the file contains readable text."), "error");
+        } finally {
+            setRetryingIds(prev => { const n = new Set(prev); n.delete(id); return n; });
+            loadFiles(true);
+        }
 
     };
 
     const toggleSelectFile = (id: string) => {
-
         setSelectedIds((prev) => {
             const n = new Set(prev);
             if (n.has(id)) n.delete(id); else n.add(id);
             return n;
         });
-
     };
 
     const toggleAllFiles = () => {
-
         if (selectedIds.size === knowledgeFiles.length) setSelectedIds(new Set());
         else setSelectedIds(new Set(knowledgeFiles.map((f) => f.id)));
-
     };
 
     function getFileIcon(type: string) {
-        if (type.includes('pdf')) return <FileText className="w-5 h-5 text-red-500" />;
-        if (type.includes('image')) return <FileImage className="w-5 h-5 text-blue-500" />;
-        return <File className="w-5 h-5 text-muted-foreground" />;
+        if (type.includes('pdf')) return <FileText className="w-5 h-5 text-red-500 shrink-0" />;
+        if (type.includes('csv')) return <FileSpreadsheet className="w-5 h-5 text-green-500 shrink-0" />;
+        if (type.includes('word') || type.includes('document')) return <FileText className="w-5 h-5 text-blue-500 shrink-0" />;
+        return <File className="w-5 h-5 text-gray-400 shrink-0" />;
     }
 
     const handleDrop = (e: React.DragEvent) => {
@@ -238,16 +193,21 @@ const useKnowledgeBase = (workspaceId: string = "") => {
     };
 
     const toggleSelectKnowledgeFile = (id: string) => {
-
         setSelectedKnowledgeIds((prev) => {
             const n = new Set(prev);
             if (n.has(id)) n.delete(id); else n.add(id);
             return n;
         });
-
     };
 
-    return { knowledgeFiles, inputRef, selectedIds, uploadProgress, getSelectiveFiles, showLoader, selectedKnowledgeIds, toggleSelectKnowledgeFile, getFileIcon, handleFiles, handleDrop, removeFile, removeSelectedFile, toggleAllFiles, toggleSelectFile }
+    return {
+        knowledgeFiles, inputRef, selectedIds, uploadProgress, getSelectiveFiles, loadFiles,
+        isFilesLoading, isUploading, isDeleting, retryingIds, retryFile,
+        // kept for older callers
+        showLoader: isFilesLoading,
+        selectedKnowledgeIds, toggleSelectKnowledgeFile, getFileIcon, handleFiles, handleDrop,
+        removeFile, removeSelectedFile, toggleAllFiles, toggleSelectFile,
+    }
 
 }
 

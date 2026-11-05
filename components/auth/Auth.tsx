@@ -1,13 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { FaGoogle, FaGithub } from "react-icons/fa";
 import { Mail, Lock, User, ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { signIn } from 'next-auth/react';
 import { useAuth } from "@/store/AuthContext";
+import { useToast } from "@/hooks";
 import logoImg from "@/public/logo.png";
 import Image from "next/image";
+
+const AUTH_ERRORS: Record<string, string> = {
+    OAuthAccountNotLinked: "This email is already registered with a different sign-in method. Sign in the way you originally signed up.",
+    OAuthSignin: "Could not start sign-in with that provider. Please try again.",
+    OAuthCallback: "Sign-in with that provider failed. Please try again.",
+    AccessDenied: "Access denied.",
+    SessionRequired: "Please sign in to continue.",
+    INVALID_CREDENTIALS: "Incorrect email or password.",
+    EMAIL_NOT_VERIFIED: "Please verify your email first.",
+};
 
 const formVariants = {
     hidden: { opacity: 0, x: 20, filter: "blur(4px)" },
@@ -24,6 +35,21 @@ const itemVariants = {
 };
 
 const AuthPage = () => {
+
+    const { showToast } = useToast();
+
+    // Messages passed back in the URL: email verification and NextAuth errors (e.g. OAuth).
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const error = params.get("error");
+        if (params.get("verified") === "true") {
+            showToast("Email verified! You can sign in now.", "success");
+        } else if (error) {
+            showToast(AUTH_ERRORS[error] ?? "Sign-in failed. Please try again.", "error");
+        }
+        if (params.has("verified") || error) window.history.replaceState(null, "", "/auth");
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
 
     const [showPassword, setShowPassword] = useState(false);
     const { login, signup, authState, user, handleAuthChange, handleAuthState, resendVerification, forgotPassword } = useAuth();
@@ -68,11 +94,11 @@ const AuthPage = () => {
 
                         {/* Social buttons */}
                         <motion.div className="space-y-3 mb-4" variants={itemVariants}>
-                            <motion.button onClick={() => signIn("google")} className="flex cursor-pointer gap-2 items-center justify-center w-full py-3 px-4 rounded-xl border border-border bg-orange-600 text-sm text-foreground hover:bg-primary/5 transition-colors" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
+                            <motion.button onClick={() => signIn("google", { callbackUrl: "/dashboard" })} className="flex cursor-pointer gap-2 items-center justify-center w-full py-3 px-4 rounded-xl border border-border bg-orange-600 text-sm text-foreground hover:bg-primary/5 transition-colors" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
                                 <FaGoogle className="w-5 h-5 text-foreground" />
                                 <span className="text-secondary-foreground text-sm">Continue with Google</span>
                             </motion.button>
-                            <motion.button onClick={() => signIn("github")} className="flex cursor-pointer gap-2 items-center justify-center w-full py-3 px-4 rounded-xl border border-border bg-gray-800 text-sm text-foreground hover:bg-primary/5 transition-colors" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
+                            <motion.button onClick={() => signIn("github", { callbackUrl: "/dashboard" })} className="flex cursor-pointer gap-2 items-center justify-center w-full py-3 px-4 rounded-xl border border-border bg-gray-800 text-sm text-foreground hover:bg-primary/5 transition-colors" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
                                 <FaGithub className="w-5 h-5 text-foreground" />
                                 <span className="text-secondary-foreground text-sm">Continue with GitHub</span>
                             </motion.button>

@@ -23,11 +23,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ chatbot
 
         const chatbot = await prisma.chatbot.findUnique({
             where: { id: chatbotId },
-            include: { knowledgeLinks: true, guardrailLinks: { include: { guardrail: true } } },
+            include: { knowledgeLinks: true, guardrailLinks: { include: { guardrail: true } }, configuration: { select: { status: true } } },
         });
 
         if (!chatbot) {
             return new Response("Chatbot not found", { status: 404 });
+        }
+
+        // Draft / paused bots are not reachable from the public widget (the owner's playground still works).
+        if ((chatbot.configuration?.status ?? "active") !== "active") {
+            return new Response("This chatbot is currently unavailable.", { status: 403 });
         }
 
         return handleChat({ chatbot, message: String(message ?? ""), history: sanitizeHistory(history) });

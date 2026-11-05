@@ -9,6 +9,11 @@ import { cleanText } from "./constants";
 
 export const STORAGE_BUCKET = "knowledge-base";
 
+const UNREADABLE = "We couldn't read any text from this file. Make sure it's a valid, text-based document (scanned images aren't supported).";
+
+/* Errors whose message is safe and useful to show the user. */
+class UserFacingError extends Error { }
+
 const EMBED_BATCH = 50;
 const INSERT_BATCH = 200;
 
@@ -29,9 +34,16 @@ export async function indexFile(fileId: string): Promise<{ ok: boolean; chunks?:
         if (error || !data) throw new Error(`Storage download failed: ${error?.message ?? "no data"}`);
 
         const blob = new File([data], file.name, { type: file.type || data.type });
-        const text = cleanText(String(await extractText(blob)));
 
-        if (!text) throw new Error("No readable text found in this file");
+        let text = "";
+        try {
+            text = cleanText(String(await extractText(blob)));
+        } catch (e) {
+            console.error(`Text extraction failed for ${file.name}:`, e);
+            throw new UserFacingError(UNREADABLE);
+        }
+
+        if (!text) throw new UserFacingError(UNREADABLE);
 
         const chunks = await chunkText(text);
 
@@ -67,7 +79,10 @@ export async function indexFile(fileId: string): Promise<{ ok: boolean; chunks?:
 
         console.error(`Indexing failed for file ${fileId}:`, error);
         await prisma.knowledgeFile.update({ where: { id: fileId }, data: { status: "failed" } }).catch(() => { });
-        return { ok: false, error: error instanceof Error ? error.message : "Indexing failed" };
+        return {
+            ok: false,
+            error: error instanceof UserFacingError ? error.message : "Indexing failed due to a server error. Please try again.",
+        };
 
     }
 

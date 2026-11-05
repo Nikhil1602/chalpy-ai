@@ -39,6 +39,7 @@ export default function useChatbot(workspaceId: string = "") {
 
     const [chatbots, setChatbots] = useState<Chatbot[]>([]);
     const [isChatbotsLoading, setChatbotsLoading] = useState<boolean>(false);
+    const [isSaving, setSaving] = useState<boolean>(false);
     const [formData, setFormData] = useState<Partial<Chatbot>>(structuredClone(formSchema));
     const { showToast } = useToast();
 
@@ -64,7 +65,7 @@ export default function useChatbot(workspaceId: string = "") {
     const addChatbot = async (chatbot: Partial<Chatbot>): Promise<Chatbot | null> => {
 
         try {
-            setChatbotsLoading(true);
+            setSaving(true);
             const resp = await axios.post<Chatbot>(`/api/chatbots`, chatbot);
             setChatbots(prev => [resp.data, ...prev]);
             return resp.data;
@@ -73,7 +74,7 @@ export default function useChatbot(workspaceId: string = "") {
             showToast(apiError(err, "Unable to create chatbot"), "error");
             return null;
         } finally {
-            setChatbotsLoading(false);
+            setSaving(false);
         }
 
     };
@@ -81,7 +82,7 @@ export default function useChatbot(workspaceId: string = "") {
     const updateChatbot = async (id: string, updates: Partial<Chatbot>, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string>): Promise<Chatbot | null> => {
 
         try {
-            setChatbotsLoading(true);
+            setSaving(true);
             const payload = {
                 ...updates,
                 guardrailIds: selectedGuardrailIds || [],
@@ -95,23 +96,24 @@ export default function useChatbot(workspaceId: string = "") {
             showToast(apiError(err, "Unable to save changes"), "error");
             return null;
         } finally {
-            setChatbotsLoading(false);
+            setSaving(false);
         }
 
     };
 
     const deleteChatbot = async (id: string) => {
 
+        const previous = chatbots;
+        // Optimistic: remove now, restore if the request fails.
+        setChatbots(prev => prev.filter(bot => bot.id !== id));
+
         try {
-            setChatbotsLoading(true);
             await axios.delete(`/api/chatbots/${id}`);
-            setChatbots(prev => prev.filter(bot => bot.id !== id));
             showToast("Chatbot deleted", "success");
         } catch (err) {
             console.error("Unable to delete chatbot: ", err);
+            setChatbots(previous);
             showToast(apiError(err, "Unable to delete chatbot"), "error");
-        } finally {
-            setChatbotsLoading(false);
         }
 
     };
@@ -190,6 +192,7 @@ export default function useChatbot(workspaceId: string = "") {
         handleSaveAdd,
         handleSaveUpdate,
         isChatbotsLoading,
+        isSaving,
         formData,
         setFormData,
     };

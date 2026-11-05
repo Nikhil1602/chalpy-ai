@@ -7,6 +7,13 @@ export async function proxy(req: NextRequest) {
     const { pathname } = req.nextUrl
 
     // allow landing page separately
+    // Signed-in users don't need the sign-in page.
+    if (pathname === "/auth") {
+        const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+        if (token) return NextResponse.redirect(new URL("/dashboard", req.url));
+        return NextResponse.next();
+    }
+
     if (pathname === "/" || pathname.startsWith("/auth") || pathname.startsWith("/api") || pathname.startsWith("/verify") || pathname.startsWith("/reset") || pathname.startsWith("/invalid") || pathname.startsWith("/widget") || pathname.startsWith("/embed") || pathname.startsWith("/v1/embed")) {
         return NextResponse.next()
     }

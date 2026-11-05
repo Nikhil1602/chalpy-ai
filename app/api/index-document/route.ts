@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     const result = await indexFile(file.id);
 
     if (!result.ok) {
-        return NextResponse.json({ success: false, error: result.error }, { status: 500 });
+        return NextResponse.json({ success: false, error: result.error }, { status: 422 });
     }
 
     return NextResponse.json({ success: true, chunks: result.chunks });

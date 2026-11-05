@@ -61,7 +61,8 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
         }
     };
 
-    if (!chatbot?.configuration) return null;
+    // Hidden until the bot exists, has a theme and is active.
+    if (!chatbot?.configuration || (chatbot.configuration.status ?? 'active') !== 'active') return null;
 
     const theme: ThemeConfig = { ...defaultTheme, ...chatbot.configuration };
     const launcher: ThemeConfig["launcher"] = { ...defaultLauncher, ...(chatbot.configuration.launcher ?? {}) };

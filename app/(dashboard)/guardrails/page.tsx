@@ -6,8 +6,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Shield, Plus, Pencil, Trash2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Shield, Plus, Pencil, Trash2, LoaderCircle } from 'lucide-react';
 import { useWorkspace } from '@/store/WorkspaceContext';
 import { GuardrailRule } from '@/types';
 import { useToast } from '@/hooks';
@@ -17,114 +18,93 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Guardrails() {
 
-    const { guardrails, addGuardrail, updateGuardrail, deleteGuardrail, isGuardrailLoading } = useWorkspace();
+    const { guardrails, addGuardrail, updateGuardrail, deleteGuardrail, isGuardrailLoading, isGuardrailSaving } = useWorkspace();
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingRule, setEditingRule] = useState<GuardrailRule | null>(null);
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
-    const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<GuardrailRule | null>(null);
     const { showToast } = useToast();
 
     const openCreate = () => {
-
         setEditingRule(null);
         setName('');
         setDescription('');
         setDialogOpen(true);
-
     };
 
     const openEdit = (rule: GuardrailRule) => {
-
         setEditingRule(rule);
         setName(rule.name);
-        setDescription(rule.description);
+        setDescription(rule.description ?? '');
         setDialogOpen(true);
-
     };
 
-    const handleSave = () => {
+    const handleSave = async (e?: React.FormEvent) => {
 
+        e?.preventDefault();
         if (!name.trim()) { showToast("Name is required", "error"); return; }
         if (!description.trim()) { showToast("Description is required", "error"); return; }
 
-        if (editingRule) {
-            updateGuardrail(editingRule.id, { name: name.trim(), description: description.trim() });
-            showToast("Guardrail updated", "success");
-        } else {
-            addGuardrail({ name: name.trim(), description: description.trim() });
-            showToast("Guardrail created", "success");
-        }
+        const ok = editingRule
+            ? await updateGuardrail(editingRule.id, { name: name.trim(), description: description.trim() })
+            : await addGuardrail({ name: name.trim(), description: description.trim() });
 
-        setDialogOpen(false);
+        // Keep the dialog (and what was typed) open if the request failed.
+        if (ok) setDialogOpen(false);
 
-    };
-
-    const handleDelete = (id: string) => {
-
-        deleteGuardrail(id);
-        setDeleteConfirmId(null);
-
-        showToast("Guardrail deleted", "success");
     };
 
     return (
         <SidebarContainer>
 
-            <PageHeader title="Guardrails" description="Manage safety rules for your chatbots">
-                <Button disabled={isGuardrailLoading as boolean} onClick={openCreate} className={`${isGuardrailLoading ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-orange-600"} bg-orange-500 text-white`}>
+            <PageHeader title="Guardrails" description="Rules your chatbots must always follow">
+                <Button onClick={openCreate} className="bg-orange-500 text-white cursor-pointer hover:bg-orange-600">
                     <Plus className="w-4 h-4 mr-2" />
-                    Add Guardrail
+                    Add guardrail
                 </Button>
             </PageHeader>
 
-            {isGuardrailLoading ?
-                <div className='my-3'>
-                    <Skeleton className='h-15 mb-3 w-full bg-gray-800' />
-                    <Skeleton className='h-15 mb-3 w-full bg-gray-800' />
-                    <Skeleton className='h-15 mb-3 w-full bg-gray-800' />
+            {isGuardrailLoading && guardrails.length === 0 ?
+                <div className='my-3 space-y-3'>
+                    <Skeleton className='h-16 w-full bg-gray-800' />
+                    <Skeleton className='h-16 w-full bg-gray-800' />
+                    <Skeleton className='h-16 w-full bg-gray-800' />
                 </div>
                 : <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
 
                     {guardrails.length === 0 ? (
                         <Card>
-                            <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+                            <CardContent className="flex flex-col items-center justify-center py-12 sm:py-16 text-center">
                                 <div className='bg-orange-500/20 mb-4 p-2 rounded-lg'>
                                     <Shield className="w-12 h-12 text-orange-500" />
                                 </div>
                                 <h3 className="text-lg font-semibold text-foreground mb-2">No guardrails yet</h3>
-                                <p className="text-gray-500 mb-4">Create your first safety rule to protect your chatbots.</p>
-                                <Button className='bg-orange-500 hover:bg-orange-700 cursor-pointer' onClick={openCreate}><Plus className="w-4 h-4 mr-2" /> Create Guardrail</Button>
+                                <p className="text-gray-500 mb-4 max-w-sm">Guardrails are rules added to every answer, for example &quot;Never discuss pricing&quot; or &quot;Only answer questions about our product&quot;.</p>
+                                <Button className='bg-orange-500 hover:bg-orange-700 cursor-pointer' onClick={openCreate}><Plus className="w-4 h-4 mr-2" /> Create guardrail</Button>
                             </CardContent>
                         </Card>
                     ) : (
                         <div className="grid gap-3">
                             {guardrails.map((rule) => (
-                                <Card key={rule.id} className="group">
-                                    <CardContent className="flex items-center justify-between">
-                                        <div className="flex items-center gap-4 min-w-0">
+                                <Card key={rule.id} className="group py-4">
+                                    <CardContent className="flex items-center justify-between gap-3 px-4 sm:px-6">
+                                        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                                             <div className="shrink-0 w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center">
                                                 <Shield className="w-5 h-5 text-orange-500" />
                                             </div>
                                             <div className="min-w-0">
                                                 <p className="font-medium text-foreground truncate">{rule.name}</p>
-                                                <p className="text-sm text-gray-500 truncate">{rule.description}</p>
+                                                <p className="text-sm text-gray-500 line-clamp-2 sm:truncate">{rule.description}</p>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-2 shrink-0">
-                                            <Button size="icon" onClick={() => openEdit(rule)} className="h-8 w-8 cursor-pointer bg-blue-500/30 transition-colors duration-150 hover:text-blue-500">
+                                        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                                            <Button size="icon" aria-label={`Edit ${rule.name}`} onClick={() => openEdit(rule)} className="h-9 w-9 cursor-pointer bg-blue-500/20 text-blue-300 transition-colors duration-150 hover:bg-blue-500/30">
                                                 <Pencil className="w-4 h-4" />
                                             </Button>
-                                            {deleteConfirmId === rule.id ? (
-                                                <div className="flex items-center gap-1">
-                                                    <Button className='bg-red-500 cursor-pointer hover:bg-red-600' size="sm" onClick={() => handleDelete(rule.id)}>Delete</Button>
-                                                    <Button className='bg-gray-800 cursor-pointer hover:bg-gray-900' size="sm" onClick={() => setDeleteConfirmId(null)}>Cancel</Button>
-                                                </div>
-                                            ) : (
-                                                <Button variant="ghost" size="icon" onClick={() => setDeleteConfirmId(rule.id)} className="h-8 w-8 hover:text-red-500 text-white cursor-pointer bg-red-500/20">
-                                                    <Trash2 className="w-4 h-4" />
-                                                </Button>
-                                            )}
+                                            <Button size="icon" aria-label={`Delete ${rule.name}`} onClick={() => setDeleteTarget(rule)} className="h-9 w-9 cursor-pointer bg-red-500/15 text-red-300 hover:bg-red-500/30">
+                                                <Trash2 className="w-4 h-4" />
+                                            </Button>
                                         </div>
                                     </CardContent>
                                 </Card>
@@ -135,27 +115,41 @@ export default function Guardrails() {
                 </motion.div>}
 
             {/* Create/Edit Dialog */}
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <Dialog open={dialogOpen} onOpenChange={(o) => !isGuardrailSaving && setDialogOpen(o)}>
                 <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle className='text-gray-300'>{editingRule ? 'Edit Guardrail' : 'New Guardrail'}</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4 py-2">
-                        <div className="space-y-2">
-                            <Label className="text-gray-400" htmlFor="gr-name">Name <span className='text-red-500'>*</span></Label>
-                            <Input className='text-white' id="gr-name" placeholder="e.g., No harmful content" value={name} onChange={(e) => setName(e.target.value)} />
+                    <form onSubmit={handleSave}>
+                        <DialogHeader>
+                            <DialogTitle className='text-gray-200'>{editingRule ? 'Edit guardrail' : 'New guardrail'}</DialogTitle>
+                            <DialogDescription className="text-gray-500">Write the rule the way you would explain it to a new support agent.</DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4 py-4">
+                            <div className="space-y-2">
+                                <Label className="text-gray-400" htmlFor="gr-name">Name <span className='text-red-500'>*</span></Label>
+                                <Input className='text-white' id="gr-name" maxLength={120} placeholder="e.g., Stay on topic" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-gray-400" htmlFor="gr-desc">Rule <span className='text-red-500'>*</span></Label>
+                                <Textarea className='text-white' id="gr-desc" maxLength={1000} placeholder="e.g., Only answer questions about our products. Politely decline anything else." value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+                            </div>
                         </div>
-                        <div className="space-y-2">
-                            <Label className="text-gray-400" htmlFor="gr-desc">Description <span className='text-red-500'>*</span></Label>
-                            <Textarea className='text-white' id="gr-desc" placeholder="Describe what this guardrail does..." value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button className='bg-gray-600 text-white hover:bg-gray-700 cursor-pointer' onClick={() => setDialogOpen(false)}>Cancel</Button>
-                        <Button className='bg-orange-500 hover:bg-orange-700 text-white cursor-pointer' onClick={handleSave}>{editingRule ? 'Update' : 'Create'}</Button>
-                    </DialogFooter>
+                        <DialogFooter className="gap-2">
+                            <Button type="button" disabled={isGuardrailSaving} className='bg-gray-600 text-white hover:bg-gray-700 cursor-pointer' onClick={() => setDialogOpen(false)}>Cancel</Button>
+                            <Button type="submit" disabled={isGuardrailSaving} className='bg-orange-500 hover:bg-orange-700 text-white cursor-pointer'>
+                                {isGuardrailSaving && <LoaderCircle className="w-4 h-4 mr-2 animate-spin" />}
+                                {editingRule ? 'Update' : 'Create'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDialog
+                open={!!deleteTarget}
+                onOpenChange={(o) => !o && setDeleteTarget(null)}
+                title="Delete guardrail?"
+                description={<>&quot;{deleteTarget?.name}&quot; will be removed from every chatbot that uses it.</>}
+                onConfirm={async () => { if (deleteTarget) await deleteGuardrail(deleteTarget.id); }}
+            />
 
         </SidebarContainer>
     );

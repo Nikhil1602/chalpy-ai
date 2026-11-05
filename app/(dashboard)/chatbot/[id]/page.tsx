@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect } from 'react';
-import { ArrowLeft, Save, Shield, Brain, Palette, ChevronLeft, ChevronRight, Clipboard, Play, FlaskConical, Settings, ExternalLink, TriangleAlert, ArrowUpRight, Info } from 'lucide-react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
+import { ArrowLeft, Save, Shield, Palette, ChevronLeft, ChevronRight, Clipboard, Play, FlaskConical, Settings, ExternalLink, TriangleAlert, ArrowUpRight, Info, LoaderCircle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,22 +16,31 @@ import { StepIndicator } from '@/components/chatbot/StepIndicator';
 import { ThemeCustomizer } from '@/components/chatbot/ThemeCustomizer';
 import { AIModelStep } from '@/components/chatbot/AIModelStep';
 import { SystemPromptStep } from '@/components/chatbot/SystemPromptStep';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useStepper, useToast } from '@/hooks';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { SidebarContainer } from '@/components/layout';
-import { defaultTheme, DEPLOYED_URL, formatSize, getFileExt, tones } from '@/lib/constants';
+import { defaultTheme, formatSize, getFileExt, tones } from '@/lib/constants';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+
+const noopSubscribe = () => () => { };
 
 export default function ChatbotEditor() {
 
   const { id } = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
-  const { guardrails, isChatbotsLoading, fetchBot, resetForm, knowledgeFiles, formData, handleSaveAdd, handleSaveUpdate, setFormData, getFileIcon } = useWorkspace();
+  const { guardrails, isChatbotsLoading, isSaving, fetchBot, resetForm, knowledgeFiles, formData, handleSaveAdd, handleSaveUpdate, setFormData, getFileIcon } = useWorkspace();
   const isNew = id === 'new';
+
+  // Embed snippet points at whichever deployment the owner is using.
+  const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => '');
+  const position = formData.configuration?.position ?? 'bottom-right';
+  const embedSnippet = `<script src="${origin}/widget.min.js" data-bot-id="${id}" data-position="${position}" async></script>`;
+  const isActive = (formData.configuration?.status ?? 'active') === 'active';
 
   const [selectedGuardrailIds, setSelectedGuardrailIds] = useState<string[]>([]);
   const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState<Set<string>>(new Set([]));
@@ -58,15 +67,21 @@ export default function ChatbotEditor() {
 
   }, [id]);
 
-  const { steps, currentStep, completedSteps, goNext, goPrev, handleStepClick } = useStepper({ isNew, formData });
+  const { steps, currentStep, completedSteps, goNext, goPrev, handleStepClick } = useStepper({ isNew, formData, initialStep: !isNew && searchParams.get('step') === 'deploy' ? 5 : 0 });
 
   const handleSave = async () => {
 
-    const saved = isNew
-      ? await handleSaveAdd({ selectedGuardrailIds, selectedKnowledgeIds })
-      : await handleSaveUpdate({ selectedGuardrailIds, selectedKnowledgeIds, id: id as string });
+    if (isSaving) return;
+
+    if (isNew) {
+      const created = await handleSaveAdd({ selectedGuardrailIds, selectedKnowledgeIds });
+      // Land on the new bot's Deploy step so the real embed code is right there.
+      if (created) router.replace(`/chatbot/${created.id}?step=deploy`);
+      return;
+    }
 
     // Stay on the page (with the user's input intact) if the save failed.
+    const saved = await handleSaveUpdate({ selectedGuardrailIds, selectedKnowledgeIds, id: id as string });
     if (saved) router.push(`/chatbot`);
 
   };
@@ -96,16 +111,16 @@ export default function ChatbotEditor() {
     <SidebarContainer>
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
 
-          <Button onClick={() => router.back()} className='bg-gray-800 cursor-pointer hover:bg-gray-900 text-white' size="icon">
+          <Button aria-label="Back to chatbots" onClick={() => router.push('/chatbot')} className='bg-gray-800 cursor-pointer hover:bg-gray-900 text-white shrink-0' size="icon">
             <ArrowLeft className="w-5 h-5" />
           </Button>
 
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">
               {isNew ? 'Create New Chatbot' : 'Edit Chatbot'}
             </h1>
             <p className="text-gray-500 text-sm">
@@ -335,38 +350,63 @@ export default function ChatbotEditor() {
               <Card>
                 <CardHeader>
                   <CardTitle>Deployment</CardTitle>
-                  <CardDescription className='text-gray-500'>Get the embed code to add this chatbot to your website</CardDescription>
+                  <CardDescription className='text-gray-500'>Add this chatbot to any website with one line of code</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="space-y-2">
-                    <Label>Embed Script</Label>
-                    <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm overflow-x-auto">
-                      <code className="text-gray-400">
-                        {`<script src="https://chalpy-ai.vercel.app/widget.min.js" data-bot-id="${id || 'new'}" data-background="transparent" data-position="${formData.configuration?.position ?? "bottom-right"}" async></script>`}
-                      </code>
-                    </div>
-                    <div className='text-xs text-gray-500 flex items-center gap-2 mb-3'><Info size={15} />{`Place this script before closing </body> tag. Also you can pass custom background using "data-background" attribute.`}</div>
-                    <Button className="bg-orange-600 hover:bg-orange-800 cursor-pointer" size="sm" onClick={() => { navigator.clipboard.writeText(`<script src="https://chalpy-ai.vercel.app/widget.min.js" data-bot-id="${id || 'new'}" data-background="transparent" data-position="${formData.configuration?.position ?? "bottom-right"}" async></script>`); showToast('Copied to clipboard!', 'success'); }}>
-                      <Clipboard className="w-4 h-4 mr-2" /> Copy to Clipboard
-                    </Button>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Public API Endpoint</Label>
-                    <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm">
-                      <code className="text-gray-400">{`${DEPLOYED_URL}/${id || 'new'}?bg=transparent`}</code>
-                    </div>
-                  </div>
-                  <div className="p-4 rounded-lg bg-orange-500/5 border border-orange-500/20">
-                    <div className="flex items-start gap-3">
-                      <Brain className="w-5 h-5 text-orange-500 mt-0.5" />
+
+                  {isNew ? (
+                    <div className="p-4 rounded-lg bg-orange-500/5 border border-orange-500/20 flex items-start gap-3">
+                      <Info className="w-5 h-5 text-orange-500 mt-0.5 shrink-0" />
                       <div>
-                        <p className="font-medium text-foreground">API Token Required</p>
-                        <p className="text-sm text-gray-500 mt-1">
-                          Include your API token in request headers. Generate one in workspace settings.
-                        </p>
+                        <p className="font-medium text-foreground">Create the chatbot to get your embed code</p>
+                        <p className="text-sm text-gray-500 mt-1">Click <span className="text-gray-300">Create Chatbot</span> below. You will come straight back here with a ready-to-paste script.</p>
                       </div>
                     </div>
-                  </div>
+                  ) : (
+                    <>
+                      {isActive ? (
+                        <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 flex items-center gap-2 text-sm text-emerald-400">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" /> This chatbot is active and will appear on your website.
+                        </div>
+                      ) : (
+                        <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-start gap-3">
+                            <TriangleAlert className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
+                            <div>
+                              <p className="font-medium text-foreground">This chatbot is {formData.configuration?.status}</p>
+                              <p className="text-sm text-gray-500 mt-1">The widget stays hidden on your website until the chatbot is active. Save after changing it.</p>
+                            </div>
+                          </div>
+                          <Button size="sm" className="bg-amber-500 hover:bg-amber-600 text-black cursor-pointer" onClick={() => setFormData({ ...formData, configuration: { ...formData.configuration, status: 'active' } as ThemeConfig })}>
+                            Set active
+                          </Button>
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <Label>Embed script</Label>
+                        <div className="bg-gray-900 rounded-lg p-4 font-mono text-xs sm:text-sm overflow-x-auto">
+                          <code className="text-gray-300 whitespace-pre-wrap break-all">{embedSnippet}</code>
+                        </div>
+                        <p className='text-xs text-gray-500 flex items-start gap-2'><Info size={15} className="shrink-0 mt-px" />Paste this just before the closing &lt;/body&gt; tag of your website.</p>
+                        <Button className="bg-orange-600 hover:bg-orange-700 cursor-pointer" size="sm" onClick={async () => {
+                          try { await navigator.clipboard.writeText(embedSnippet); showToast('Copied to clipboard!', 'success'); }
+                          catch { showToast('Copy failed. Select the code and copy it manually.', 'error'); }
+                        }}>
+                          <Clipboard className="w-4 h-4 mr-2" /> Copy embed code
+                        </Button>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Direct link</Label>
+                        <div className="bg-gray-900 rounded-lg p-4 font-mono text-xs sm:text-sm overflow-x-auto">
+                          <code className="text-gray-300 break-all">{`${origin}/v1/embed/${id}`}</code>
+                        </div>
+                        <p className="text-xs text-gray-500">Opens the widget on its own page, handy for sharing or quick testing.</p>
+                      </div>
+                    </>
+                  )}
+
                 </CardContent>
               </Card>
             )}
@@ -381,13 +421,13 @@ export default function ChatbotEditor() {
         <div className='mt-8'>
           <Skeleton className='h-20 w-full bg-gray-800' />
         </div> :
-        <div className="flex items-center justify-between mt-8 pt-6 border-t border-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-8 pt-6 border-t border-border">
 
-          <Button className='cursor-pointer bg-gray-700 hover:bg-gray-800 text-white' onClick={goPrev} disabled={currentStep === 0}>
+          <Button className='cursor-pointer bg-gray-700 hover:bg-gray-800 text-white' onClick={goPrev} disabled={currentStep === 0 || isSaving}>
             <ChevronLeft className="w-4 h-4 mr-1" /> Previous
           </Button>
 
-          <div className="text-sm text-muted-foreground">
+          <div className="hidden sm:block text-sm text-gray-500">
             {currentStep + 1} / {steps.length}
           </div>
 
@@ -396,16 +436,18 @@ export default function ChatbotEditor() {
               Next <ChevronRight className="w-4 h-4 ml-1" />
             </Button>
           ) : (
-            <div className='flex gap-3'>
-              <Link href={`/chatbot/${id}/playground`}>
-                <Button className='bg-gray-800 hover:bg-gray-900 text-white cursor-pointer transition-colors duration-150'>
-                  <Play className="w-4 h-4 mr-1" />
-                  Playground
-                </Button>
-              </Link>
-              <Button className='bg-orange-500 hover:bg-orange-600 text-white cursor-pointer transition-colors duration-150' onClick={handleSave}>
-                <Save className="w-4 h-4 mr-2" />
-                {isNew ? 'Create Chatbot' : 'Save Changes'}
+            <div className='flex flex-wrap gap-2 sm:gap-3'>
+              {!isNew && (
+                <Link href={`/chatbot/${id}/playground`}>
+                  <Button className='bg-gray-800 hover:bg-gray-900 text-white cursor-pointer transition-colors duration-150'>
+                    <Play className="w-4 h-4 mr-1" />
+                    Playground
+                  </Button>
+                </Link>
+              )}
+              <Button disabled={isSaving} className='bg-orange-500 hover:bg-orange-600 text-white cursor-pointer transition-colors duration-150' onClick={handleSave}>
+                {isSaving ? <LoaderCircle className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                {isSaving ? 'Saving…' : isNew ? 'Create Chatbot' : 'Save Changes'}
               </Button>
             </div>
           )}
@@ -415,62 +457,3 @@ export default function ChatbotEditor() {
   );
 };
 
-
-// {
-//   id: `bot-${Date.now()}`,
-//   workspaceId: "workspace-1",
-//   name: "Support Desk",
-//   description: "Helps qualify leads and answer product questions",
-//   role: 'Customer Support',
-//   systemPrompt: 'You are a helpful customer support agent.',
-//   tone: 'professional',
-//   enableMemory: true,
-//   guardrails: [
-//     {
-//       id: 'guardrail-1',
-//       name: 'No harmful content',
-//       description: 'Prevents harmful responses',
-//       enabled: true
-//     },
-//     {
-//       id: 'guardrail-2',
-//       name: 'Stay on topic',
-//       description: 'Keeps conversations focused',
-//       enabled: true
-//     }
-//   ],
-//   knowledgeBase: [
-//     "uploaded-file-url-from-supabase",
-//     ...
-//   ],
-//   status: 'draft',
-//   workspaceId: 'workspace-123',
-//   createdAt: new Date(),
-//   updatedAt: new Date(),
-//   theme: {
-//     backgroundColor: '#ffffff',
-//     gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-//     gradientFrom: '#667eea',
-//     gradientTo: '#764ba2',
-//     textColor: '#1a1a2e',
-//     borderRadius: 16,
-//     fontFamily: 'Inter',
-//     logoUrl: '',
-//     position: 'bottom-right',
-//     accentColor: '#667eea',
-//     headerColor: '#667eea',
-//     launcher: {
-//       backgroundColor: '#667eea',
-//       borderRadius: 50,
-//       padding: 8,
-//       icon: 'message',
-//       logoUrl: '',
-//       size: 56,
-//     },
-//   },
-//   aiModel: {
-//     model: 'chatgpt',
-//     modelVersion: 'gpt-4o',
-//     apiKey: '23xxx11vd',
-//   }
-// }

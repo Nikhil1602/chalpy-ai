@@ -67,22 +67,26 @@ export default function Playground() {
         <SidebarContainer>
 
             {/* Header */}
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
 
-                <div className="flex items-center gap-4">
-                    <Button onClick={() => router.back()} className='bg-gray-700 hover:bg-gray-800 transition-colors duration-100 cursor-pointer text-white' size="icon">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                    <Button aria-label="Back" onClick={() => router.back()} className='bg-gray-700 hover:bg-gray-800 transition-colors duration-100 cursor-pointer text-white shrink-0' size="icon">
                         <ArrowLeft className="w-5 h-5" />
                     </Button>
                     <div>
-                        <div className="flex items-center gap-3">
-                            <h1 className="text-2xl font-bold text-foreground">{chatbot.name}</h1>
-                            <Badge variant="outline" className="capitalize">{chatbot.configuration?.status}</Badge>
+                        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                            <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">{chatbot.name}</h1>
+                            <Badge variant="outline" className="capitalize shrink-0">{chatbot.configuration?.status ?? 'active'}</Badge>
                         </div>
-                        <p className="text-gray-500">Playground - Test your chatbot</p>
+                        <p className="text-sm text-gray-500">Playground · test with your saved settings</p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+
+                    <Button asChild className='bg-gray-700 hover:bg-gray-800 text-white cursor-pointer' size="sm">
+                        <Link href={`/chatbot/${id}`}>Edit</Link>
+                    </Button>
 
                     <Button className='bg-indigo-600 hover:bg-indigo-700 transition-colors duration-100 cursor-pointer text-white' size="sm" onClick={clearMessages}>
                         <RotateCcw className="w-4 h-4 mr-2" />
@@ -93,15 +97,15 @@ export default function Playground() {
             </div>
 
             {/* Main Content */}
-            <div className="flex-col md:flex-row flex gap-5 h-[600px] w-full">
+            <div className="flex flex-col md:flex-row gap-5 w-full md:h-[600px]">
 
                 {/* Chat Panel */}
-                <Card className='w-full md:w-[60%]'>
+                <Card className='w-full md:w-[60%] h-[70vh] min-h-[420px] md:h-full py-0 overflow-hidden'>
                     <ChatInterface messages={messages} chatbot={chatbot} isLoading={isMsgLoading} selectedIds={currentKnowledgeIds} onSendMessage={sendMessage} placeholder="Type a message to test your chatbot..." showSources={showDevMode} />
                 </Card>
 
                 {/* Developer Panel */}
-                <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4 w-full md:w-[40%]">
+                <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4 w-full md:w-[40%] md:overflow-y-auto md:pr-1">
 
                     {/* System Prompt */}
                     <Card>
@@ -146,10 +150,13 @@ export default function Playground() {
                                             No sources found!
                                         </div>
                                     </div> :
-                                    currentKnowledgeBase.map((x: any) => (
+                                    currentKnowledgeBase.map((x: { id: string; name: string; status?: string }) => (
                                         <div key={x.id} className='flex gap-2 items-center bg-gray-800 p-2 rounded-sm mb-1'>
-                                            <File size={16} className='text-gray-500' />
-                                            <p className='text-xs text-gray-300'>{x.name}</p>
+                                            <File size={16} className='text-gray-500 shrink-0' />
+                                            <p className='text-xs text-gray-300 truncate flex-1'>{x.name}</p>
+                                            {x.status && x.status !== 'ready' && (
+                                                <span className={`text-[10px] ${x.status === 'failed' ? 'text-red-400' : 'text-amber-400'}`}>{x.status === 'failed' ? 'not indexed' : 'indexing'}</span>
+                                            )}
                                         </div>
                                     ))
                                 }
@@ -169,7 +176,7 @@ export default function Playground() {
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-gray-200">Memory</span>
-                                <span className="bg-green-500 px-2 text-white rounded-full">{chatbot.enableMemory ? 'Enabled' : 'Disabled'}</span>
+                                <span className={`px-2 rounded-full ${chatbot.enableMemory ? 'bg-green-500/20 text-green-400' : 'bg-gray-700 text-gray-300'}`}>{chatbot.enableMemory ? 'Enabled' : 'Disabled'}</span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-gray-200">Guardrails</span>
@@ -179,7 +186,7 @@ export default function Playground() {
                     </Card>
 
                     {/* Last Message Stats */}
-                    {messages.length > 0 && (
+                    {tokens && (
                         <Card>
                             <CardHeader>
                                 <CardTitle className="text-base">Tokens used</CardTitle>

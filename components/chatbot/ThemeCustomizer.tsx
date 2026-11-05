@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,11 @@ import { FontFamily, ChatbotPosition, LauncherIcon, ThemeCustomizerProps } from 
 import { ChatPreview } from '@/components/chatbot/ChatPreview';
 import { Upload, MousePointerClick, MessageSquare, Bot, Sparkles, Headphones, HelpCircle, X } from 'lucide-react';
 import { defaultLauncher, fonts, gradientPresets, positions } from '@/lib/constants';
+import { useToast } from '@/hooks';
+
+// Logos are stored inline as data URLs; the API rejects anything over ~300KB.
+const MAX_LOGO_BYTES = 250 * 1024;
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'];
 
 const launcherIcons: { value: LauncherIcon; label: string; icon: React.ReactNode }[] = [
     { value: 'message', label: 'Message', icon: <MessageSquare className="w-4 h-4" /> },
@@ -22,36 +27,35 @@ const launcherIcons: { value: LauncherIcon; label: string; icon: React.ReactNode
 
 export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerProps) {
 
-    const [logoPreview, setLogoPreview] = useState(theme.logoUrl);
-    const [launcherLogoPreview, setLauncherLogoPreview] = useState(theme.launcher?.logoUrl || '');
+    const { showToast } = useToast();
     const launcher = theme.launcher || defaultLauncher;
+    // Derived from the theme (not copied into state) so they stay correct when a saved bot loads.
+    const logoPreview = theme.logoUrl || '';
+    const launcherLogoPreview = launcher.logoUrl || '';
     const isNoGradient = theme.gradient === 'none';
 
-    const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const readLogo = (e: React.ChangeEvent<HTMLInputElement>, apply: (url: string) => void) => {
         const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                const url = reader.result as string;
-                setLogoPreview(url);
-                onChange({ ...theme, logoUrl: url });
-            };
-            reader.readAsDataURL(file);
+        e.target.value = '';
+        if (!file) return;
+        if (!LOGO_TYPES.includes(file.type)) {
+            showToast('Please choose a PNG, JPG, GIF, WebP or SVG image', 'error');
+            return;
         }
+        if (file.size > MAX_LOGO_BYTES) {
+            showToast('Logo must be smaller than 250KB', 'error');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onloadend = () => apply(reader.result as string);
+        reader.readAsDataURL(file);
     };
 
-    const handleLauncherLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                const url = reader.result as string;
-                setLauncherLogoPreview(url);
-                onChange({ ...theme, launcher: { ...launcher, logoUrl: url } });
-            };
-            reader.readAsDataURL(file);
-        }
-    };
+    const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) =>
+        readLogo(e, (url) => onChange({ ...theme, logoUrl: url }));
+
+    const handleLauncherLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) =>
+        readLogo(e, (url) => onChange({ ...theme, launcher: { ...launcher, logoUrl: url } }));
 
     const setGradientPreset = (from: string, to: string) => {
         onChange({
@@ -188,13 +192,13 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                                     <img src={logoPreview} alt="Logo" className="w-9 h-9 rounded-lg object-contain border border-border" />
                                 )}
                                 <label className="cursor-pointer">
-                                    <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
+                                    <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={handleLogoUpload} className="hidden" />
                                     <Button className='bg-gray-800 text-gray-500' size="sm" asChild>
                                         <span><Upload className="w-3.5 h-3.5 mr-1" /> Upload</span>
                                     </Button>
                                 </label>
                                 {logoPreview && (
-                                    <Button className='hover:text-red-500 text-red-300 cursor-pointer hover:underline' size="sm" onClick={() => { setLogoPreview(''); onChange({ ...theme, logoUrl: '' }); }}>
+                                    <Button className='hover:text-red-500 text-red-300 cursor-pointer hover:underline' size="sm" onClick={() => onChange({ ...theme, logoUrl: '' })}>
                                         Remove
                                     </Button>
                                 )}
@@ -263,13 +267,13 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                                         <img src={launcherLogoPreview} alt="Launcher" className="w-10 h-10 object-contain" />
                                     )}
                                     <label className="cursor-pointer">
-                                        <input type="file" accept="image/*" onChange={handleLauncherLogoUpload} className="hidden" />
+                                        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={handleLauncherLogoUpload} className="hidden" />
                                         <Button className='bg-gray-800 text-gray-500' asChild>
                                             <span><Upload className="w-3.5 h-3.5 mr-1" /> Upload</span>
                                         </Button>
                                     </label>
                                     {launcherLogoPreview && (
-                                        <Button className='text-red-300 hover:text-red-500 hover:underline cursor-pointer' onClick={() => { setLauncherLogoPreview(''); onChange({ ...theme, launcher: { ...launcher, logoUrl: '' } }); }}>
+                                        <Button className='text-red-300 hover:text-red-500 hover:underline cursor-pointer' onClick={() => onChange({ ...theme, launcher: { ...launcher, logoUrl: '' } })}>
                                             Remove
                                         </Button>
                                     )}

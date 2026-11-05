@@ -27,18 +27,18 @@ const Chatbot = () => {
         <SidebarContainer>
 
             <PageHeader title="Chatbots" description="Manage and configure your AI chatbots">
-                <Button onClick={() => router.push("/chatbot/new")} disabled={isChatbotsLoading as boolean} className={`bg-orange-500 text-white ${isChatbotsLoading ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-orange-600"}`}>
+                <Button onClick={() => router.push("/chatbot/new")} className="bg-orange-500 text-white cursor-pointer hover:bg-orange-600">
                     <Plus className="w-4 h-4 mr-2" />
                     New Chatbot
                 </Button>
             </PageHeader>
 
-            {isChatbotsLoading
+            {isChatbotsLoading && chatbots.length === 0
                 ?
-                <div className='flex flex-wrap gap-5 my-3'>
-                    <Skeleton className='h-70 w-120 bg-gray-800' />
-                    <Skeleton className='h-70 w-120 bg-gray-800' />
-                    <Skeleton className='h-70 w-120 bg-gray-800' />
+                <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 my-3'>
+                    <Skeleton className='h-64 w-full bg-gray-800' />
+                    <Skeleton className='h-64 w-full bg-gray-800' />
+                    <Skeleton className='h-64 w-full bg-gray-800' />
                 </div>
                 :
                 <div>
