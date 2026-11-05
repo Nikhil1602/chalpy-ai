@@ -34,11 +34,11 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
         <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
             <DialogContent className="max-w-md">
                 <DialogHeader>
-                    <DialogTitle className="text-gray-100">{title}</DialogTitle>
-                    <DialogDescription className="text-gray-400">{description}</DialogDescription>
+                    <DialogTitle className="text-foreground">{title}</DialogTitle>
+                    <DialogDescription className="text-muted-foreground">{description}</DialogDescription>
                 </DialogHeader>
                 <DialogFooter className="gap-2 sm:gap-2">
-                    <Button disabled={busy} className="bg-gray-700 text-white hover:bg-gray-800 cursor-pointer" onClick={() => onOpenChange(false)}>
+                    <Button disabled={busy} className="bg-secondary text-secondary-foreground hover:bg-secondary/80 cursor-pointer" onClick={() => onOpenChange(false)}>
                         Cancel
                     </Button>
                     <Button disabled={busy} className={`${destructive ? "bg-red-600 hover:bg-red-700" : "bg-orange-500 hover:bg-orange-600"} text-white cursor-pointer`} onClick={handleConfirm}>

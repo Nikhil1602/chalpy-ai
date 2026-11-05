@@ -5,7 +5,7 @@ import { FinalCTASection, Footer } from "@/components/landing";
 export default function Home() {
 
   return (
-    <div className="min-h-screen">
+    <div className="dark min-h-screen bg-background text-foreground">
       <Navbar />
       <HeroSection />
       <ProblemSection />

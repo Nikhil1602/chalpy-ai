@@ -51,21 +51,21 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
             <Card>
                 <CardHeader>
                     <CardTitle>System Prompt</CardTitle>
-                    <CardDescription className='text-gray-500'>
+                    <CardDescription className='text-muted-foreground'>
                         Define how your chatbot should behave and respond to users
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Textarea aria-label="System prompt" className="min-h-[240px] sm:min-h-[300px] font-mono text-sm" placeholder="You are a helpful AI assistant..." value={systemPrompt} onChange={(e) => onChange(e.target.value)} />
-                    <p className="mt-1.5 text-right text-xs text-gray-500">{systemPrompt.length.toLocaleString()} characters</p>
+                    <p className="mt-1.5 text-right text-xs text-muted-foreground">{systemPrompt.length.toLocaleString()} characters</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => setShowPersona(true)} className="inline-flex items-center rounded-full border border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-300 cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
+                        <button type="button" onClick={() => setShowPersona(true)} className="inline-flex items-center rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
                             <Plus className="w-3 h-3 mr-1" /> Add persona template
                         </button>
-                        <button type="button" onClick={() => setShowConstraints(true)} className="inline-flex items-center rounded-full border border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-300 cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
+                        <button type="button" onClick={() => setShowConstraints(true)} className="inline-flex items-center rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
                             <Plus className="w-3 h-3 mr-1" /> Add constraints
                         </button>
-                        <button type="button" onClick={() => setShowFormat(true)} className="inline-flex items-center rounded-full border border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-300 cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
+                        <button type="button" onClick={() => setShowFormat(true)} className="inline-flex items-center rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground cursor-pointer hover:bg-orange-500/10 hover:border-orange-500/40 transition-colors">
                             <Plus className="w-3 h-3 mr-1" /> Add response format
                         </button>
                     </div>
@@ -74,7 +74,7 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
                     {addedConstraints.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-1.5">
                             {addedConstraints.map((c) => (
-                                <motion.span key={c} initial={{ scale: 0 }} animate={{ scale: 1 }} title={c} className="inline-flex max-w-full items-center gap-1 text-xs pl-2.5 pr-1 py-0.5 rounded-full bg-orange-500/10 text-orange-400">
+                                <motion.span key={c} initial={{ scale: 0 }} animate={{ scale: 1 }} title={c} className="inline-flex max-w-full items-center gap-1 text-xs pl-2.5 pr-1 py-0.5 rounded-full bg-orange-500/10 text-orange-600 dark:text-orange-400">
                                     <span className="truncate">{c.length > 40 ? `${c.slice(0, 40)}…` : c}</span>
                                     <button type="button" aria-label={`Remove constraint: ${c}`} className="rounded-full p-1 hover:bg-orange-500/20 cursor-pointer" onClick={() => removeConstraint(c)}>
                                         <X className="w-3 h-3" />
@@ -90,22 +90,22 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
             <Dialog open={showPersona} onOpenChange={(o) => { setShowPersona(o); if (!o) setPendingPersona(null); }}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
-                        <DialogTitle className="text-gray-200">Choose a persona template</DialogTitle>
+                        <DialogTitle className="text-foreground">Choose a persona template</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 max-h-[400px] overflow-y-auto hide-scrollbar">
                         {personaTemplates.map((tmpl) => (
-                            <button key={tmpl.name} onClick={() => (systemPrompt.trim() && systemPrompt.trim() !== tmpl.prompt.trim() ? setPendingPersona(tmpl.prompt) : applyPersona(tmpl.prompt))} className="w-full text-left cursor-pointer p-4 rounded-xl border border-gray-500 hover:border-orange-500/40 hover:bg-orange-500/5 transition-all">
-                                <p className="font-semibold text-white">{tmpl.name}</p>
+                            <button key={tmpl.name} onClick={() => (systemPrompt.trim() && systemPrompt.trim() !== tmpl.prompt.trim() ? setPendingPersona(tmpl.prompt) : applyPersona(tmpl.prompt))} className="w-full text-left cursor-pointer p-4 rounded-xl border border-border hover:border-orange-500/40 hover:bg-orange-500/5 transition-all">
+                                <p className="font-semibold text-foreground">{tmpl.name}</p>
                                 <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{tmpl.prompt}</p>
                             </button>
                         ))}
                     </div>
                     {pendingPersona && (
                         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
-                            <p className="text-amber-300">This replaces your current system prompt.</p>
+                            <p className="text-amber-600 dark:text-amber-300">This replaces your current system prompt.</p>
                             <div className="mt-2 flex gap-2">
                                 <Button size="sm" className="bg-amber-500 hover:bg-amber-600 text-black cursor-pointer" onClick={() => applyPersona(pendingPersona)}>Replace prompt</Button>
-                                <Button size="sm" className="bg-gray-700 hover:bg-gray-800 text-white cursor-pointer" onClick={() => setPendingPersona(null)}>Keep mine</Button>
+                                <Button size="sm" className="bg-secondary hover:bg-secondary/80 text-secondary-foreground cursor-pointer" onClick={() => setPendingPersona(null)}>Keep mine</Button>
                             </div>
                         </div>
                     )}
@@ -116,11 +116,11 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
             <Dialog open={showConstraints} onOpenChange={setShowConstraints}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
-                        <DialogTitle className="text-gray-200">Add constraints</DialogTitle>
+                        <DialogTitle className="text-foreground">Add constraints</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto hide-scrollbar">
                         {constraintSuggestions.map((c, i) => (
-                            <button key={i} onClick={() => addConstraint(c)} disabled={addedConstraints.includes(c)} className="w-full cursor-pointer text-left p-3 rounded-lg border border-gray-500 hover:border-orange-500/40 hover:bg-orange-500/5 hover:text-orange-400 transition-all disabled:opacity-40 disabled:cursor-not-allowed text-sm">
+                            <button key={i} onClick={() => addConstraint(c)} disabled={addedConstraints.includes(c)} className="w-full cursor-pointer text-left p-3 rounded-lg border border-border hover:border-orange-500/40 hover:bg-orange-500/5 hover:text-orange-600 dark:hover:text-orange-400 transition-all disabled:opacity-40 disabled:cursor-not-allowed text-sm">
                                 {c}
                             </button>
                         ))}
@@ -138,12 +138,12 @@ export function SystemPromptStep({ systemPrompt, onChange }: SystemPromptStepPro
             <Dialog open={showFormat} onOpenChange={setShowFormat}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
-                        <DialogTitle className='text-white'>Choose Response Format</DialogTitle>
+                        <DialogTitle className='text-foreground'>Choose Response Format</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3">
                         {responseFormats.map((fmt) => (
-                            <button key={fmt.name} onClick={() => { appendToPrompt(`RESPONSE FORMAT: ${fmt.instruction}`); setShowFormat(false); }} className="w-full cursor-pointer text-left p-4 rounded-xl border border-gray-700 hover:border-orange-500/40 hover:bg-orange-500/5 transition-all">
-                                <p className="font-semibold text-white">{fmt.name}</p>
+                            <button key={fmt.name} onClick={() => { appendToPrompt(`RESPONSE FORMAT: ${fmt.instruction}`); setShowFormat(false); }} className="w-full cursor-pointer text-left p-4 rounded-xl border border-border hover:border-orange-500/40 hover:bg-orange-500/5 transition-all">
+                                <p className="font-semibold text-foreground">{fmt.name}</p>
                                 <p className="text-xs text-muted-foreground mt-1">{fmt.instruction}</p>
                             </button>
                         ))}

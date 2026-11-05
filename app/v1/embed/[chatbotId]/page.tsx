@@ -16,7 +16,7 @@ export default async function EmbedPage({ params }: { params: Promise<{ chatbotI
     return (
         <>
             <style>{`
-                html, body { background: transparent !important; color-scheme: normal; overflow: hidden; }
+                html, body { background: transparent !important; color-scheme: normal !important; overflow: hidden; }
                 nextjs-portal { display: none; }
             `}</style>
             <ChatWidget chatbotId={chatbotId} />

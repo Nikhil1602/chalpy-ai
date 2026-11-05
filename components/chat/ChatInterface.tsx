@@ -44,10 +44,10 @@ export function ChatInterface({ messages, chatbot, isLoading, selectedIds, onSen
                         <div className="w-16 h-16 rounded-2xl bg-orange-500/20 flex items-center justify-center mb-4">
                             <Sparkles className="w-8 h-8 text-orange-500" />
                         </div>
-                        <h3 className="text-lg font-semibold text-white mb-2">
+                        <h3 className="text-lg font-semibold text-foreground mb-2">
                             Start a conversation
                         </h3>
-                        <p className="text-gray-500 max-w-sm">
+                        <p className="text-muted-foreground max-w-sm">
                             Send a message to test your chatbot's responses and behavior.
                         </p>
                     </div>
@@ -61,25 +61,25 @@ export function ChatInterface({ messages, chatbot, isLoading, selectedIds, onSen
                                     <Sparkles className="w-4 h-4 text-orange-500" />
                                 </div>
                             )}
-                            <div className={cn('max-w-[80%] rounded-2xl px-4 py-3', message.role === 'user' ? 'bg-orange-600 text-white rounded-br-md' : 'bg-gray-800 text-foreground rounded-bl-md')}>
+                            <div className={cn('max-w-[80%] rounded-2xl px-4 py-3', message.role === 'user' ? 'bg-orange-600 text-white rounded-br-md' : 'bg-muted text-foreground rounded-bl-md')}>
                                 {/* <p className="text-sm leading-relaxed whitespace-pre-wrap">
                                     {message.content}
                                 </p> */}
                                 <MarkdownRenderer content={message.content} />
                                 {/* {showSources && message.metadata?.sources && message.metadata.sources.length > 0 && (
-                                    <div className="mt-2 pt-2 border-t border-gray-500/50">
-                                        <p className="text-xs text-gray-400">
+                                    <div className="mt-2 pt-2 border-t border-border/50">
+                                        <p className="text-xs text-muted-foreground">
                                             Sources:
                                             {message.metadata.sources.map((x) => {
-                                                return <Badge className='bg-gray-600 text-gray-300 ml-2' key={x}>{x}</Badge>
+                                                return <Badge className='bg-secondary text-foreground ml-2' key={x}>{x}</Badge>
                                             })}
                                         </p>
                                     </div>
                                 )} */}
                             </div>
                             {message.role === 'user' && (
-                                <div className="w-8 h-8 rounded-lg bg-gray-400/20 flex items-center justify-center shrink-0">
-                                    <User className="w-4 h-4 text-white" />
+                                <div className="w-8 h-8 rounded-lg bg-muted/20 flex items-center justify-center shrink-0">
+                                    <User className="w-4 h-4 text-foreground" />
                                 </div>
                             )}
                         </motion.div>
@@ -91,11 +91,11 @@ export function ChatInterface({ messages, chatbot, isLoading, selectedIds, onSen
                         <div className="w-8 h-8 rounded-lg bg-orange-500/20 flex items-center justify-center">
                             <Sparkles className="w-4 h-4 text-orange-500" />
                         </div>
-                        <div className="bg-gray-800 rounded-2xl rounded-bl-md px-4 py-3">
+                        <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3">
                             <div className="flex gap-1">
-                                <motion.div animate={{ opacity: [0.4, 1, 0.4] }} transition={{ repeat: Infinity, duration: 1, delay: 0 }} className="w-2 h-2 rounded-full bg-gray-600" />
-                                <motion.div animate={{ opacity: [0.4, 1, 0.4] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-2 h-2 rounded-full bg-gray-600" />
-                                <motion.div animate={{ opacity: [0.4, 1, 0.4] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-2 h-2 rounded-full bg-gray-600" />
+                                <motion.div animate={{ opacity: [0.4, 1, 0.4] }} transition={{ repeat: Infinity, duration: 1, delay: 0 }} className="w-2 h-2 rounded-full bg-secondary" />
+                                <motion.div animate={{ opacity: [0.4, 1, 0.4] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-2 h-2 rounded-full bg-secondary" />
+                                <motion.div animate={{ opacity: [0.4, 1, 0.4] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-2 h-2 rounded-full bg-secondary" />
                             </div>
                         </div>
                     </motion.div>
@@ -104,12 +104,12 @@ export function ChatInterface({ messages, chatbot, isLoading, selectedIds, onSen
             </div>
 
             {/* Input Area */}
-            <div className="border-t border-gray-700 p-4">
+            <div className="border-t border-border p-4">
                 <form onSubmit={handleSubmit} className="flex gap-3">
                     <div className="flex-1 relative">
-                        <textarea ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} placeholder={placeholder} rows={1} className="w-full resize-none hide-scrollbar bg-gray-800 selection:bg-orange-500 border-none outline-none rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-shadow" style={{ minHeight: '48px', maxHeight: '120px' }} />
+                        <textarea aria-label="Message" ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} placeholder={placeholder} rows={1} className="w-full resize-none hide-scrollbar bg-muted selection:bg-orange-500 border-none outline-none rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-shadow" style={{ minHeight: '48px', maxHeight: '120px' }} />
                     </div>
-                    <Button type="submit" size="icon" className="h-12 w-12 rounded-xl bg-orange-500 hover:bg-orange-600 text-white transition-colors duration-100 cursor-pointer" disabled={!input.trim() || isLoading}>
+                    <Button type="submit" size="icon" aria-label="Send message" className="h-12 w-12 rounded-xl bg-orange-500 hover:bg-orange-600 text-white transition-colors duration-100 cursor-pointer" disabled={!input.trim() || isLoading}>
                         {isLoading ? (
                             <Loader2 className="w-5 h-5 animate-spin" />
                         ) : (

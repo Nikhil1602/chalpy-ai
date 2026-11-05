@@ -18,7 +18,7 @@ function StatusBadge({ file, retrying, onRetry }: { file: KnowledgeFile; retryin
 
     if (file.status === 'processing' || retrying) {
         return (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-400">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
                 <LoaderCircle className="h-3 w-3 animate-spin" /> Indexing
             </span>
         );
@@ -27,10 +27,10 @@ function StatusBadge({ file, retrying, onRetry }: { file: KnowledgeFile; retryin
     if (file.status === 'failed') {
         return (
             <span className="inline-flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400">
+                <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:text-red-400">
                     <AlertCircle className="h-3 w-3" /> Failed
                 </span>
-                <button onClick={onRetry} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-orange-400 hover:bg-orange-500/10 cursor-pointer" aria-label={`Retry indexing ${file.name}`}>
+                <button onClick={onRetry} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-orange-600 dark:text-orange-400 hover:bg-orange-500/10 cursor-pointer" aria-label={`Retry indexing ${file.name}`}>
                     <RotateCw className="h-3 w-3" /> Retry
                 </button>
             </span>
@@ -38,7 +38,7 @@ function StatusBadge({ file, retrying, onRetry }: { file: KnowledgeFile; retryin
     }
 
     return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-3 w-3" /> Ready
         </span>
     );
@@ -66,7 +66,7 @@ const KnowledgeBase = () => {
                     tabIndex={0}
                     aria-label="Upload documents"
                     aria-disabled={isUploading}
-                    className={`border-2 border-dashed rounded-xl p-6 sm:p-12 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${dragging ? 'border-orange-500 bg-orange-500/5' : 'border-gray-600'} ${isUploading ? 'cursor-not-allowed opacity-80' : 'hover:border-orange-500/50 cursor-pointer hover:bg-gray-800/30'}`}
+                    className={`border-2 border-dashed rounded-xl p-6 sm:p-12 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${dragging ? 'border-orange-500 bg-orange-500/5' : 'border-border'} ${isUploading ? 'cursor-not-allowed opacity-80' : 'hover:border-orange-500/50 cursor-pointer hover:bg-muted/30'}`}
                     onClick={() => !isUploading && inputRef.current?.click()}
                     onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !isUploading) { e.preventDefault(); inputRef.current?.click(); } }}
                     onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -81,21 +81,21 @@ const KnowledgeBase = () => {
                         </div>
                     ) : (
                         <>
-                            <Upload className="w-10 h-10 text-gray-500 mx-auto mb-3" />
+                            <Upload className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                             <h3 className="text-base font-semibold text-foreground mb-1">Upload documents</h3>
-                            <p className="text-sm text-gray-500 mb-3">
+                            <p className="text-sm text-muted-foreground mb-3">
                                 <span className="hidden sm:inline">Drag and drop files here, or click to browse</span>
                                 <span className="sm:hidden">Tap to choose files</span>
                             </p>
-                            <Button tabIndex={-1} className="bg-gray-800 hover:bg-gray-900 cursor-pointer">Choose files</Button>
-                            <p className="text-xs text-gray-500 mt-3">PDF, TXT, DOCX, CSV, MD · up to 10MB each</p>
+                            <Button tabIndex={-1} className="bg-secondary hover:bg-secondary/80 cursor-pointer text-secondary-foreground">Choose files</Button>
+                            <p className="text-xs text-muted-foreground mt-3">PDF, TXT, DOCX, CSV, MD · up to 10MB each</p>
                         </>
                     )}
                     <input disabled={isUploading} ref={inputRef as Ref<HTMLInputElement>} type="file" multiple className="hidden" accept=".pdf,.txt,.docx,.csv,.md" onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }} />
                 </div>
 
                 {processing > 0 && (
-                    <p className="mt-3 flex items-center gap-2 text-xs text-amber-400">
+                    <p className="mt-3 flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
                         <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                         Indexing {processing} file{processing > 1 ? 's' : ''}. This page updates automatically.
                     </p>
@@ -103,41 +103,41 @@ const KnowledgeBase = () => {
 
                 {isFilesLoading && knowledgeFiles.length === 0 ? (
                     <div className='my-4 space-y-3'>
-                        <Skeleton className='h-6 w-48 bg-gray-800' />
-                        <Skeleton className='h-14 w-full bg-gray-800' />
-                        <Skeleton className='h-14 w-full bg-gray-800' />
+                        <Skeleton className='h-6 w-48 bg-muted' />
+                        <Skeleton className='h-14 w-full bg-muted' />
+                        <Skeleton className='h-14 w-full bg-muted' />
                     </div>
                 ) : knowledgeFiles.length > 0 ? (
                     <div className="my-4">
                         <div className="flex flex-wrap items-center justify-between gap-2 min-h-9">
                             <label className="flex items-center gap-3 cursor-pointer">
                                 <Checkbox aria-label="Select all files" checked={selectedIds.size === knowledgeFiles.length && knowledgeFiles.length > 0} onCheckedChange={toggleAllFiles} />
-                                <span className="text-sm text-gray-400">
+                                <span className="text-sm text-muted-foreground">
                                     {knowledgeFiles.length} file{knowledgeFiles.length !== 1 ? 's' : ''}
-                                    {selectedIds.size > 0 && <span className='text-gray-500'> · {selectedIds.size} selected</span>}
+                                    {selectedIds.size > 0 && <span className='text-muted-foreground'> · {selectedIds.size} selected</span>}
                                 </span>
                             </label>
                             {selectedIds.size > 0 && (
-                                <Button className='text-red-400 bg-transparent cursor-pointer hover:bg-red-500/15' size="sm" onClick={() => setConfirm({ ids: Array.from(selectedIds), label: `${selectedIds.size} selected file${selectedIds.size > 1 ? 's' : ''}` })}>
+                                <Button className='text-red-600 dark:text-red-400 bg-transparent cursor-pointer hover:bg-red-500/15' size="sm" onClick={() => setConfirm({ ids: Array.from(selectedIds), label: `${selectedIds.size} selected file${selectedIds.size > 1 ? 's' : ''}` })}>
                                     <Trash2 className="w-4 h-4 mr-1.5" /> Delete selected
                                 </Button>
                             )}
                         </div>
 
-                        <ul className="divide-y mt-2 divide-gray-800 rounded-lg border border-gray-800 overflow-hidden">
+                        <ul className="divide-y mt-2 divide-border rounded-lg border border-border overflow-hidden">
                             {knowledgeFiles.map((file) => (
-                                <li key={file.id} className={`flex items-center gap-3 px-3 sm:px-4 py-3 transition-colors ${selectedIds.has(file.id) ? 'bg-orange-500/5' : 'hover:bg-gray-800/40'}`}>
+                                <li key={file.id} className={`flex items-center gap-3 px-3 sm:px-4 py-3 transition-colors ${selectedIds.has(file.id) ? 'bg-orange-500/5' : 'hover:bg-muted/40'}`}>
                                     <Checkbox aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onCheckedChange={() => toggleSelectFile(file.id)} />
                                     {getFileIcon(file.type)}
                                     <div className="min-w-0 flex-1">
                                         <p className="text-sm font-medium text-foreground truncate" title={file.name}>{file.name}</p>
-                                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
+                                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                                             <span>{formatSize(file.size)}</span>
                                             <span className="uppercase">{getFileExt(file.name)}</span>
                                             <StatusBadge file={file} retrying={retryingIds.has(file.id)} onRetry={() => retryFile(file.id)} />
                                         </div>
                                     </div>
-                                    <Button variant="ghost" size="icon" aria-label={`Delete ${file.name}`} className="h-9 w-9 shrink-0 text-gray-500 hover:text-red-500 cursor-pointer" onClick={() => setConfirm({ ids: [file.id], label: `"${file.name}"` })}>
+                                    <Button variant="ghost" size="icon" aria-label={`Delete ${file.name}`} className="h-9 w-9 shrink-0 text-muted-foreground hover:text-red-500 cursor-pointer" onClick={() => setConfirm({ ids: [file.id], label: `"${file.name}"` })}>
                                         <X className="w-4 h-4" />
                                     </Button>
                                 </li>
@@ -145,7 +145,7 @@ const KnowledgeBase = () => {
                         </ul>
                     </div>
                 ) : (
-                    <p className="mt-6 text-center text-sm text-gray-500">No documents yet. Upload one to start training your chatbots.</p>
+                    <p className="mt-6 text-center text-sm text-muted-foreground">No documents yet. Upload one to start training your chatbots.</p>
                 )}
 
             </motion.div>

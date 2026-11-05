@@ -20,7 +20,7 @@ export function StepIndicator({ steps, currentStep, completedSteps, onStepClick 
                         <button aria-current={isCurrent ? 'step' : undefined} aria-label={step.label} onClick={() => isAccessible && onStepClick(index)} disabled={!isAccessible} className={cn('flex flex-col items-center gap-1.5 px-1 sm:px-2 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 whitespace-nowrap relative min-w-11 sm:min-w-20', !isAccessible && 'opacity-40 cursor-not-allowed', isAccessible && !isCurrent && 'cursor-pointer')}>
 
                             {/* Icon circle */}
-                            <div className={cn('flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full transition-all duration-300 shrink-0', isCurrent && 'bg-orange-500/20 text-orange-500 border border-orange-500 scale-110', isCompleted && !isCurrent && 'bg-orange-500/20 text-orange-500', !isCurrent && !isCompleted && 'bg-orange-500/20 text-gray-500')}>
+                            <div className={cn('flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full transition-all duration-300 shrink-0', isCurrent && 'bg-orange-500/20 text-orange-500 border border-orange-500 scale-110', isCompleted && !isCurrent && 'bg-orange-500/20 text-orange-500', !isCurrent && !isCompleted && 'bg-orange-500/20 text-muted-foreground')}>
                                 {isCompleted && !isCurrent ? (
                                     <Check className="w-4 h-4" />
                                 ) : (
@@ -29,7 +29,7 @@ export function StepIndicator({ steps, currentStep, completedSteps, onStepClick 
                             </div>
 
                             {/* Label */}
-                            <span className={cn('transition-colors duration-200 text-center leading-tight', !isCurrent && 'hidden sm:inline', isCurrent && 'text-orange-500 font-semibold', isCompleted && !isCurrent && 'text-orange-500/80', !isCurrent && !isCompleted && 'text-gray-500')}>
+                            <span className={cn('transition-colors duration-200 text-center leading-tight', !isCurrent && 'hidden sm:inline', isCurrent && 'text-orange-500 font-semibold', isCompleted && !isCurrent && 'text-orange-500/80', !isCurrent && !isCompleted && 'text-muted-foreground')}>
                                 {step.label}
                             </span>
 

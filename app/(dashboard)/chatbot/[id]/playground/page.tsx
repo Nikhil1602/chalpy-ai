@@ -57,7 +57,7 @@ export default function Playground() {
         return (
             <SidebarContainer>
                 <div className='mb-6'>
-                    <Skeleton className='h-150 w-full bg-gray-800' />
+                    <Skeleton className='h-150 w-full bg-muted' />
                 </div>
             </SidebarContainer>
         );
@@ -70,7 +70,7 @@ export default function Playground() {
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
 
                 <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                    <Button aria-label="Back" onClick={() => router.back()} className='bg-gray-700 hover:bg-gray-800 transition-colors duration-100 cursor-pointer text-white shrink-0' size="icon">
+                    <Button aria-label="Back" onClick={() => router.back()} className='bg-secondary hover:bg-secondary/80 transition-colors duration-100 cursor-pointer text-secondary-foreground shrink-0' size="icon">
                         <ArrowLeft className="w-5 h-5" />
                     </Button>
                     <div>
@@ -78,13 +78,13 @@ export default function Playground() {
                             <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">{chatbot.name}</h1>
                             <Badge variant="outline" className="capitalize shrink-0">{chatbot.configuration?.status ?? 'active'}</Badge>
                         </div>
-                        <p className="text-sm text-gray-500">Playground · test with your saved settings</p>
+                        <p className="text-sm text-muted-foreground">Playground · test with your saved settings</p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2">
 
-                    <Button asChild className='bg-gray-700 hover:bg-gray-800 text-white cursor-pointer' size="sm">
+                    <Button asChild className='bg-secondary hover:bg-secondary/80 text-secondary-foreground cursor-pointer' size="sm">
                         <Link href={`/chatbot/${id}`}>Edit</Link>
                     </Button>
 
@@ -113,15 +113,15 @@ export default function Playground() {
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-base">System Prompt</CardTitle>
                                 {showPrompt ? (
-                                    <ChevronUp className="w-5 h-5 text-gray-500" />
+                                    <ChevronUp className="w-5 h-5 text-muted-foreground" />
                                 ) : (
-                                    <ChevronDown className="w-5 h-5 text-gray-500" />
+                                    <ChevronDown className="w-5 h-5 text-muted-foreground" />
                                 )}
                             </div>
                         </CardHeader>
                         {showPrompt && (
                             <CardContent>
-                                <div className="bg-gray-800 selection:bg-orange-600 selection:text-white rounded-lg p-3 text-sm text-gray-400 font-mono max-h-[200px] overflow-y-auto">
+                                <div className="bg-muted selection:bg-orange-600 selection:text-white rounded-lg p-3 text-sm text-muted-foreground font-mono max-h-[200px] overflow-y-auto">
                                     {chatbot.systemPrompt}
                                 </div>
                             </CardContent>
@@ -134,9 +134,9 @@ export default function Playground() {
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-base">Sources</CardTitle>
                                 {showPrompt2 ? (
-                                    <ChevronUp className="w-5 h-5 text-gray-500" />
+                                    <ChevronUp className="w-5 h-5 text-muted-foreground" />
                                 ) : (
-                                    <ChevronDown className="w-5 h-5 text-gray-500" />
+                                    <ChevronDown className="w-5 h-5 text-muted-foreground" />
                                 )}
                             </div>
                         </CardHeader>
@@ -144,18 +144,18 @@ export default function Playground() {
                             <CardContent className='max-h-[150px] hide-scrollbar overflow-y-scroll'>
                                 {currentKnowledgeBase.length === 0 ?
 
-                                    <div className='bg-gray-800 p-3 rounded-sm text-gray-400'>
+                                    <div className='bg-muted p-3 rounded-sm text-muted-foreground'>
                                         <div className='flex flex-col items-center justify-center text-sm'>
                                             <TriangleAlert className='mb-2' />
                                             No sources found!
                                         </div>
                                     </div> :
                                     currentKnowledgeBase.map((x: { id: string; name: string; status?: string }) => (
-                                        <div key={x.id} className='flex gap-2 items-center bg-gray-800 p-2 rounded-sm mb-1'>
-                                            <File size={16} className='text-gray-500 shrink-0' />
-                                            <p className='text-xs text-gray-300 truncate flex-1'>{x.name}</p>
+                                        <div key={x.id} className='flex gap-2 items-center bg-muted p-2 rounded-sm mb-1'>
+                                            <File size={16} className='text-muted-foreground shrink-0' />
+                                            <p className='text-xs text-foreground truncate flex-1'>{x.name}</p>
                                             {x.status && x.status !== 'ready' && (
-                                                <span className={`text-[10px] ${x.status === 'failed' ? 'text-red-400' : 'text-amber-400'}`}>{x.status === 'failed' ? 'not indexed' : 'indexing'}</span>
+                                                <span className={`text-[10px] ${x.status === 'failed' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`}>{x.status === 'failed' ? 'not indexed' : 'indexing'}</span>
                                             )}
                                         </div>
                                     ))
@@ -169,17 +169,17 @@ export default function Playground() {
                         <CardHeader>
                             <CardTitle className="text-base">Configuration</CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-3 bg-gray-900 py-3 text-sm">
+                        <CardContent className="space-y-3 bg-muted py-3 text-sm">
                             <div className="flex justify-between">
-                                <span className="text-gray-200">Tone</span>
+                                <span className="text-foreground">Tone</span>
                                 <span className="text-orange-500 px-2  rounded-full capitalize">{chatbot.tone}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-gray-200">Memory</span>
-                                <span className={`px-2 rounded-full ${chatbot.enableMemory ? 'bg-green-500/20 text-green-400' : 'bg-gray-700 text-gray-300'}`}>{chatbot.enableMemory ? 'Enabled' : 'Disabled'}</span>
+                                <span className="text-foreground">Memory</span>
+                                <span className={`px-2 rounded-full ${chatbot.enableMemory ? 'bg-green-500/20 text-green-600 dark:text-green-400' : 'bg-secondary text-foreground'}`}>{chatbot.enableMemory ? 'Enabled' : 'Disabled'}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-gray-200">Guardrails</span>
+                                <span className="text-foreground">Guardrails</span>
                                 <span className="text-blue-500 px-2 rounded-full">{chatbot.guardrails.filter(g => g.enabled).length} active</span>
                             </div>
                         </CardContent>
@@ -193,20 +193,20 @@ export default function Playground() {
                             </CardHeader>
                             <CardContent className="space-y-3 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-200">Prompt Tokens</span>
-                                    <span className="bg-gray-800 px-2 font-medium rounded-full text-gray-300">
+                                    <span className="text-foreground">Prompt Tokens</span>
+                                    <span className="bg-muted px-2 font-medium rounded-full text-foreground">
                                         {tokens?.promptTokens || "-"}
                                     </span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-200">Completion Tokens</span>
-                                    <span className="bg-gray-800 px-2 font-medium rounded-full text-gray-300">
+                                    <span className="text-foreground">Completion Tokens</span>
+                                    <span className="bg-muted px-2 font-medium rounded-full text-foreground">
                                         {tokens?.completionTokens || "-"}
                                     </span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-200">Total Tokens</span>
-                                    <span className="bg-gray-800 px-2 font-medium rounded-full text-gray-300">
+                                    <span className="text-foreground">Total Tokens</span>
+                                    <span className="bg-muted px-2 font-medium rounded-full text-foreground">
                                         {tokens?.totalTokens || "-"}
                                     </span>
                                 </div>

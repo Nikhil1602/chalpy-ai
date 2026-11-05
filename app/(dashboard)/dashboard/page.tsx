@@ -36,14 +36,14 @@ const Dashboard = () => {
                 </Link>
             </PageHeader>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-4 sm:gap-6 mb-8">
                 <StatCard title="Total Chatbots" value={chatbots.length} change="+2 this month" changeType="positive" icon={Bot} index={0} />
                 <StatCard title="Total Messages" value="12.4k" change="+18% from last week" changeType="positive" icon={MessageSquare} index={1} />
                 <StatCard title="Active Users" value="843" change="+5% from last week" changeType="positive" icon={Users} index={2} />
                 <StatCard title="Response Rate" value="94%" change="-2% from last week" changeType="negative" icon={TrendingUp} index={3} />
             </div>
 
-            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
                 <MetricChart title="Messages This Week" data={mockChartData} type="area" />
                 <MetricChart title="Conversations by Day" data={mockChartData.map(d => ({ ...d, value: Math.floor(d.value / 3) }))} type="bar" />
             </motion.div>
@@ -52,12 +52,12 @@ const Dashboard = () => {
                 <div className="flex items-center justify-between mb-4">
                     <h2 className="text-xl font-semibold text-foreground">Your Chatbots</h2>
                     <Link href="/chatbot">
-                        <Button className="cursor-pointer text-white hover:underline hover:text-orange-600" size="sm">
+                        <Button className="cursor-pointer text-foreground hover:underline hover:text-orange-600" size="sm">
                             View all
                         </Button>
                     </Link>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-6">
                     {chatbots.slice(0, 4).map((chatbot, index) => (
                         <ChatbotCard deleteChatbot={deleteChatbot} key={chatbot.id} chatbot={chatbot} index={index} />
                     ))}

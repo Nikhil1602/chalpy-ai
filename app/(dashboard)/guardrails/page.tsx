@@ -67,9 +67,9 @@ export default function Guardrails() {
 
             {isGuardrailLoading && guardrails.length === 0 ?
                 <div className='my-3 space-y-3'>
-                    <Skeleton className='h-16 w-full bg-gray-800' />
-                    <Skeleton className='h-16 w-full bg-gray-800' />
-                    <Skeleton className='h-16 w-full bg-gray-800' />
+                    <Skeleton className='h-16 w-full bg-muted' />
+                    <Skeleton className='h-16 w-full bg-muted' />
+                    <Skeleton className='h-16 w-full bg-muted' />
                 </div>
                 : <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
 
@@ -80,7 +80,7 @@ export default function Guardrails() {
                                     <Shield className="w-12 h-12 text-orange-500" />
                                 </div>
                                 <h3 className="text-lg font-semibold text-foreground mb-2">No guardrails yet</h3>
-                                <p className="text-gray-500 mb-4 max-w-sm">Guardrails are rules added to every answer, for example &quot;Never discuss pricing&quot; or &quot;Only answer questions about our product&quot;.</p>
+                                <p className="text-muted-foreground mb-4 max-w-sm">Guardrails are rules added to every answer, for example &quot;Never discuss pricing&quot; or &quot;Only answer questions about our product&quot;.</p>
                                 <Button className='bg-orange-500 hover:bg-orange-700 cursor-pointer' onClick={openCreate}><Plus className="w-4 h-4 mr-2" /> Create guardrail</Button>
                             </CardContent>
                         </Card>
@@ -95,14 +95,14 @@ export default function Guardrails() {
                                             </div>
                                             <div className="min-w-0">
                                                 <p className="font-medium text-foreground truncate">{rule.name}</p>
-                                                <p className="text-sm text-gray-500 line-clamp-2 sm:truncate">{rule.description}</p>
+                                                <p className="text-sm text-muted-foreground line-clamp-2 sm:truncate">{rule.description}</p>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                                            <Button size="icon" aria-label={`Edit ${rule.name}`} onClick={() => openEdit(rule)} className="h-9 w-9 cursor-pointer bg-blue-500/20 text-blue-300 transition-colors duration-150 hover:bg-blue-500/30">
+                                            <Button size="icon" aria-label={`Edit ${rule.name}`} onClick={() => openEdit(rule)} className="h-9 w-9 cursor-pointer bg-blue-500/20 text-blue-600 dark:text-blue-300 transition-colors duration-150 hover:bg-blue-500/30">
                                                 <Pencil className="w-4 h-4" />
                                             </Button>
-                                            <Button size="icon" aria-label={`Delete ${rule.name}`} onClick={() => setDeleteTarget(rule)} className="h-9 w-9 cursor-pointer bg-red-500/15 text-red-300 hover:bg-red-500/30">
+                                            <Button size="icon" aria-label={`Delete ${rule.name}`} onClick={() => setDeleteTarget(rule)} className="h-9 w-9 cursor-pointer bg-red-500/15 text-red-600 dark:text-red-300 hover:bg-red-500/30">
                                                 <Trash2 className="w-4 h-4" />
                                             </Button>
                                         </div>
@@ -119,21 +119,21 @@ export default function Guardrails() {
                 <DialogContent>
                     <form onSubmit={handleSave}>
                         <DialogHeader>
-                            <DialogTitle className='text-gray-200'>{editingRule ? 'Edit guardrail' : 'New guardrail'}</DialogTitle>
-                            <DialogDescription className="text-gray-500">Write the rule the way you would explain it to a new support agent.</DialogDescription>
+                            <DialogTitle className='text-foreground'>{editingRule ? 'Edit guardrail' : 'New guardrail'}</DialogTitle>
+                            <DialogDescription className="text-muted-foreground">Write the rule the way you would explain it to a new support agent.</DialogDescription>
                         </DialogHeader>
                         <div className="space-y-4 py-4">
                             <div className="space-y-2">
-                                <Label className="text-gray-400" htmlFor="gr-name">Name <span className='text-red-500'>*</span></Label>
-                                <Input className='text-white' id="gr-name" maxLength={120} placeholder="e.g., Stay on topic" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+                                <Label className="text-muted-foreground" htmlFor="gr-name">Name <span className='text-red-500'>*</span></Label>
+                                <Input className='text-foreground' id="gr-name" maxLength={120} placeholder="e.g., Stay on topic" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
                             </div>
                             <div className="space-y-2">
-                                <Label className="text-gray-400" htmlFor="gr-desc">Rule <span className='text-red-500'>*</span></Label>
-                                <Textarea className='text-white' id="gr-desc" maxLength={1000} placeholder="e.g., Only answer questions about our products. Politely decline anything else." value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+                                <Label className="text-muted-foreground" htmlFor="gr-desc">Rule <span className='text-red-500'>*</span></Label>
+                                <Textarea className='text-foreground' id="gr-desc" maxLength={1000} placeholder="e.g., Only answer questions about our products. Politely decline anything else." value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
                             </div>
                         </div>
                         <DialogFooter className="gap-2">
-                            <Button type="button" disabled={isGuardrailSaving} className='bg-gray-600 text-white hover:bg-gray-700 cursor-pointer' onClick={() => setDialogOpen(false)}>Cancel</Button>
+                            <Button type="button" disabled={isGuardrailSaving} className='bg-secondary text-secondary-foreground hover:bg-secondary/80 cursor-pointer' onClick={() => setDialogOpen(false)}>Cancel</Button>
                             <Button type="submit" disabled={isGuardrailSaving} className='bg-orange-500 hover:bg-orange-700 text-white cursor-pointer'>
                                 {isGuardrailSaving && <LoaderCircle className="w-4 h-4 mr-2 animate-spin" />}
                                 {editingRule ? 'Update' : 'Create'}

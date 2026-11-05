@@ -14,9 +14,9 @@ import { ChatbotCardProps } from '@/types';
 import Link from "next/link";
 
 const statusColors: Record<string, string> = {
-    active: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    draft: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    paused: 'bg-gray-500/10 text-gray-400 border-gray-500/30',
+    active: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+    draft: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+    paused: 'bg-muted/10 text-muted-foreground border-border/30',
 };
 
 const toneColors: Record<string, string> = {
@@ -45,7 +45,7 @@ export function ChatbotCard({ deleteChatbot, chatbot, index }: ChatbotCardProps)
                             </div>
                             <div className="min-w-0">
                                 <h3 className="font-semibold text-foreground truncate">{chatbot.name}</h3>
-                                <p className="text-sm text-gray-500 truncate">{chatbot.role}</p>
+                                <p className="text-sm text-muted-foreground truncate">{chatbot.role}</p>
                             </div>
                         </div>
                         <DropdownMenu>
@@ -54,9 +54,9 @@ export function ChatbotCard({ deleteChatbot, chatbot, index }: ChatbotCardProps)
                                     <MoreVertical className="w-4 h-4" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className='bg-gray-900 border-gray-800'>
+                            <DropdownMenuContent align="end">
                                 <DropdownMenuGroup>
-                                    <DropdownMenuItem onSelect={() => setConfirmOpen(true)} className='text-red-400 focus:text-red-300 focus:bg-red-500/10 cursor-pointer'>
+                                    <DropdownMenuItem onSelect={() => setConfirmOpen(true)} className='text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-300 focus:bg-red-500/10 cursor-pointer'>
                                         <Trash className="w-4 h-4 mr-2" />
                                         Delete
                                     </DropdownMenuItem>
@@ -65,18 +65,18 @@ export function ChatbotCard({ deleteChatbot, chatbot, index }: ChatbotCardProps)
                         </DropdownMenu>
                     </div>
 
-                    <p className="text-sm text-gray-500 mb-4 line-clamp-2 min-h-[2.5rem]">
+                    <p className="text-sm text-muted-foreground mb-4 line-clamp-2 min-h-[2.5rem]">
                         {chatbot.description || 'No description'}
                     </p>
 
                     <div className="flex flex-wrap items-center gap-2 mb-4">
                         <Badge variant="outline" className={cn('capitalize', statusColors[status])}>{status}</Badge>
-                        <Badge variant="outline" className={cn('capitalize', toneColors[chatbot.tone] ?? 'border-gray-600')}>{chatbot.tone}</Badge>
+                        <Badge variant="outline" className={cn('capitalize', toneColors[chatbot.tone] ?? 'border-border')}>{chatbot.tone}</Badge>
                         {chatbot.enableMemory && <Badge className='border-orange-500/60' variant="outline">Memory</Badge>}
                     </div>
 
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
-                        <div className="flex items-center gap-2 text-xs text-gray-500 min-w-0">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
                             <Cpu className="w-4 h-4 shrink-0" />
                             <span className="truncate">{platform?.name ?? chatbot.provider} · {modelLabel}</span>
                         </div>
@@ -86,7 +86,7 @@ export function ChatbotCard({ deleteChatbot, chatbot, index }: ChatbotCardProps)
                                     <Play className="w-4 h-4 mr-1" /> Test
                                 </Link>
                             </Button>
-                            <Button asChild className='cursor-pointer bg-gray-700 hover:bg-gray-800 text-white' size="sm">
+                            <Button asChild className='cursor-pointer bg-secondary hover:bg-secondary/80 text-secondary-foreground' size="sm">
                                 <Link href={`/chatbot/${chatbot.id}`}>
                                     <Pencil className="w-4 h-4 mr-1" /> Edit
                                 </Link>

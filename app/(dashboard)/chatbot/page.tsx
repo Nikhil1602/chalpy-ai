@@ -35,10 +35,10 @@ const Chatbot = () => {
 
             {isChatbotsLoading && chatbots.length === 0
                 ?
-                <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 my-3'>
-                    <Skeleton className='h-64 w-full bg-gray-800' />
-                    <Skeleton className='h-64 w-full bg-gray-800' />
-                    <Skeleton className='h-64 w-full bg-gray-800' />
+                <div className='grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-6 my-3'>
+                    <Skeleton className='h-64 w-full bg-muted' />
+                    <Skeleton className='h-64 w-full bg-muted' />
+                    <Skeleton className='h-64 w-full bg-muted' />
                 </div>
                 :
                 <div>
@@ -55,7 +55,7 @@ const Chatbot = () => {
                             }
                         />
                     ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-6">
                             {chatbots.map((chatbot, index) => (
                                 <div key={chatbot.id}>
                                     <ChatbotCard deleteChatbot={deleteChatbot} chatbot={chatbot} index={index} />

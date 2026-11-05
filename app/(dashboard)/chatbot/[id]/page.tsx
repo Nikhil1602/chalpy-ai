@@ -115,7 +115,7 @@ export default function ChatbotEditor() {
 
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
 
-          <Button aria-label="Back to chatbots" onClick={() => router.push('/chatbot')} className='bg-gray-800 cursor-pointer hover:bg-gray-900 text-white shrink-0' size="icon">
+          <Button aria-label="Back to chatbots" onClick={() => router.push('/chatbot')} className='bg-secondary cursor-pointer hover:bg-secondary/80 text-secondary-foreground shrink-0' size="icon">
             <ArrowLeft className="w-5 h-5" />
           </Button>
 
@@ -123,7 +123,7 @@ export default function ChatbotEditor() {
             <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">
               {isNew ? 'Create New Chatbot' : 'Edit Chatbot'}
             </h1>
-            <p className="text-gray-500 text-sm">
+            <p className="text-muted-foreground text-sm">
               Step {currentStep + 1} of {steps.length} — {steps[currentStep].label}
             </p>
           </div>
@@ -133,7 +133,7 @@ export default function ChatbotEditor() {
         {!isChatbotsLoading && <div className="flex items-center gap-3">
           {!isNew && (
             <Link href={`/chatbot/${id}/playground`}>
-              <Button className='bg-gray-800 cursor-pointer hover:bg-gray-900 text-gray-200 transition-colors duration-100' size="sm">
+              <Button className='bg-secondary cursor-pointer hover:bg-secondary/80 text-foreground transition-colors duration-100' size="sm">
                 <FlaskConical className="w-4 h-4 mr-2" /> Test
               </Button>
             </Link>
@@ -145,7 +145,7 @@ export default function ChatbotEditor() {
       {/* Step Indicator */}
       {isChatbotsLoading ?
         <div className='mb-6'>
-          <Skeleton className='h-20 w-full bg-gray-800' />
+          <Skeleton className='h-20 w-full bg-muted' />
         </div>
         : <div className="mb-6">
           <StepIndicator steps={steps} currentStep={currentStep} completedSteps={completedSteps} onStepClick={handleStepClick} />
@@ -154,7 +154,7 @@ export default function ChatbotEditor() {
       {/* Step Content */}
       {isChatbotsLoading ?
         <div className='my-3'>
-          <Skeleton className='h-120 w-full bg-gray-800' />
+          <Skeleton className='h-120 w-full bg-muted' />
         </div>
         :
         <AnimatePresence mode="wait">
@@ -164,12 +164,12 @@ export default function ChatbotEditor() {
             {/* Step 0: General */}
             {currentStep === 0 && (
               <div className="space-y-6">
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className="grid gap-6 xl:grid-cols-2">
 
                   <Card>
                     <CardHeader>
                       <CardTitle>Basic Information</CardTitle>
-                      <CardDescription className='text-gray-500'>Set up your chatbot's identity</CardDescription>
+                      <CardDescription className='text-muted-foreground'>Set up your chatbot's identity</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="space-y-2">
@@ -190,13 +190,13 @@ export default function ChatbotEditor() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Behavior Settings</CardTitle>
-                      <CardDescription className='text-gray-500'>Configure how your chatbot responds</CardDescription>
+                      <CardDescription className='text-muted-foreground'>Configure how your chatbot responds</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="space-y-2">
-                        <Label>Conversation Tone</Label>
+                        <Label htmlFor="tone">Conversation Tone</Label>
                         <Select value={formData.tone} onValueChange={(v: Chatbot['tone']) => setFormData({ ...formData, tone: v })}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectTrigger id="tone"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             {tones.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
                           </SelectContent>
@@ -204,18 +204,18 @@ export default function ChatbotEditor() {
                       </div>
                       <div className="flex items-center justify-between py-4 border-b border-border">
                         <div className="space-y-0.5">
-                          <Label>Conversation Memory</Label>
-                          <p className="text-sm text-gray-500">Remember context from previous messages</p>
+                          <Label htmlFor="memory">Conversation Memory</Label>
+                          <p className="text-sm text-muted-foreground">Remember context from previous messages</p>
                         </div>
-                        <Switch checked={formData.enableMemory} onCheckedChange={(c) => setFormData({ ...formData, enableMemory: c })} />
+                        <Switch id="memory" checked={formData.enableMemory} onCheckedChange={(c) => setFormData({ ...formData, enableMemory: c })} />
                       </div>
                       <div className="flex items-center justify-between py-4">
                         <div className="space-y-0.5">
-                          <Label>Status</Label>
-                          <p className="text-sm text-gray-500">Make this chatbot active</p>
+                          <Label htmlFor="status">Status</Label>
+                          <p className="text-sm text-muted-foreground">Make this chatbot active</p>
                         </div>
                         <Select value={formData?.configuration?.status} onValueChange={(v: statusType) => setFormData({ ...formData, configuration: { ...formData.configuration, status: v } as ThemeConfig })}>
-                          <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                          <SelectTrigger id="status" className="w-32"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="draft">Draft</SelectItem>
                             <SelectItem value="active">Active</SelectItem>
@@ -255,7 +255,7 @@ export default function ChatbotEditor() {
                   <div className="flex items-center justify-between flex-wrap gap-3">
                     <div>
                       <CardTitle>Safety Guardrails</CardTitle>
-                      <CardDescription className='text-gray-500'>Select guardrails to apply to this chatbot</CardDescription>
+                      <CardDescription className='text-muted-foreground'>Select guardrails to apply to this chatbot</CardDescription>
                     </div>
                     <Link href="/guardrails">
                       <Button className='bg-orange-600 hover:bg-orange-700 cursor-pointer' size="sm">
@@ -270,7 +270,7 @@ export default function ChatbotEditor() {
                   {guardrails.length === 0 ? (
                     <div className="text-center py-10 border rounded-md border-dashed">
                       <Shield className="w-10 h-10 text-orange-700 mx-auto mb-3" />
-                      <p className="text-gray-500 mb-3">No guardrails available yet.</p>
+                      <p className="text-muted-foreground mb-3">No guardrails available yet.</p>
                       <Link href="/guardrails">
                         <Button className='bg-orange-500 hover:bg-orange-700 cursor-pointer' size="sm">Create Guardrails</Button>
                       </Link>
@@ -278,25 +278,25 @@ export default function ChatbotEditor() {
                   ) : (
                     <>
                       <div className="flex items-center justify-between pb-2 border-b border-border">
-                        <span className="text-sm text-gray-500">
+                        <span className="text-sm text-muted-foreground">
                           {selectedGuardrailIds.length} of {guardrails.length} selected
                         </span>
-                        <Button className='bg-gray-700 hover:bg-gray-800 cursor-pointer' size="sm" onClick={toggleAll}>
+                        <Button className='bg-secondary hover:bg-secondary/80 cursor-pointer text-secondary-foreground' size="sm" onClick={toggleAll}>
                           {selectedGuardrailIds.length === guardrails.length ? 'Deselect All' : 'Select All'}
                         </Button>
                       </div>
                       {guardrails.map((rule) => (
-                        <label key={rule.id} className="flex items-center justify-between gap-4 p-4 rounded-lg border cursor-pointer hover:bg-gray-800/50 transition-colors">
+                        <label key={rule.id} className="flex items-center justify-between gap-4 p-4 rounded-lg border cursor-pointer hover:bg-muted/50 transition-colors">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className='p-2 bg-orange-500/20 rounded-md'>
                               <Shield className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
                             </div>
                             <div className="min-w-0">
                               <p className="font-medium text-foreground">{rule.name}</p>
-                              <p className="text-sm text-gray-500">{rule.description}</p>
+                              <p className="text-sm text-muted-foreground">{rule.description}</p>
                             </div>
                           </div>
-                          <Switch checked={selectedGuardrailIds.includes(rule.id)} onCheckedChange={() => toggleGuardrail(rule.id)} className="mt-0.5" />
+                          <Switch aria-label={`Use guardrail ${rule.name}`} checked={selectedGuardrailIds.includes(rule.id)} onCheckedChange={() => toggleGuardrail(rule.id)} className="mt-0.5" />
                         </label>
                       ))}
                     </>
@@ -311,28 +311,28 @@ export default function ChatbotEditor() {
 
                 <CardHeader>
                   <CardTitle>Knowledge Base</CardTitle>
-                  <CardDescription className='text-gray-500'>Upload documents to train your chatbot with custom knowledge</CardDescription>
+                  <CardDescription className='text-muted-foreground'>Upload documents to train your chatbot with custom knowledge</CardDescription>
                 </CardHeader>
 
                 <CardContent>
 
                   {knowledgeFiles.length === 0 ?
-                    <div className="border-2 border-dashed border-gray-500 rounded-xl p-8 sm:p-12 text-center cursor-pointer transition-colors" onClick={() => { }} onDragOver={(e) => e.preventDefault()}>
-                      <TriangleAlert className="w-10 h-10 text-gray-500 mx-auto mb-3" />
+                    <div className="border-2 border-dashed border-border rounded-xl p-8 sm:p-12 text-center cursor-pointer transition-colors" onClick={() => { }} onDragOver={(e) => e.preventDefault()}>
+                      <TriangleAlert className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                       <h3 className="text-base font-semibold text-foreground mb-1">No files in knowledge base</h3>
-                      <p className="text-sm text-gray-500 mb-3">kindly add files to knowledge base</p>
+                      <p className="text-sm text-muted-foreground mb-3">kindly add files to knowledge base</p>
                       <Button onClick={() => router.push("/knowledge-base")} className='bg-orange-500 hover:bg-orange-600 cursor-pointer'>Go to knowledge base <ArrowUpRight /></Button>
                     </div> :
                     <div className="divide-y mt-2 divide-border rounded-lg border overflow-hidden">
                       {knowledgeFiles.map((file) => (
-                        <div key={file.id} className={`flex items-center gap-3 px-4 py-3 transition-colors ${selectedKnowledgeIds.has(file.id || "") ? 'bg-orange-500/5' : 'hover:bg-gray-800/40'}`}>
+                        <div key={file.id} className={`flex items-center gap-3 px-4 py-3 transition-colors ${selectedKnowledgeIds.has(file.id || "") ? 'bg-orange-500/5' : 'hover:bg-muted/40'}`}>
                           <Checkbox checked={selectedKnowledgeIds.has(file.id || "")} onCheckedChange={() => toggleSelectKnowledgeFile(file.id)} />
                           {getFileIcon(file.type)}
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium text-foreground truncate">{file.name}</p>
-                            <p className="text-xs text-gray-500">{formatSize(file.size)}</p>
+                            <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
                           </div>
-                          <Badge className="text-[10px] bg-gray-700 shrink-0">
+                          <Badge className="text-[10px] bg-secondary shrink-0">
                             {getFileExt(file.name)}
                           </Badge>
 
@@ -350,7 +350,7 @@ export default function ChatbotEditor() {
               <Card>
                 <CardHeader>
                   <CardTitle>Deployment</CardTitle>
-                  <CardDescription className='text-gray-500'>Add this chatbot to any website with one line of code</CardDescription>
+                  <CardDescription className='text-muted-foreground'>Add this chatbot to any website with one line of code</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
 
@@ -359,13 +359,13 @@ export default function ChatbotEditor() {
                       <Info className="w-5 h-5 text-orange-500 mt-0.5 shrink-0" />
                       <div>
                         <p className="font-medium text-foreground">Create the chatbot to get your embed code</p>
-                        <p className="text-sm text-gray-500 mt-1">Click <span className="text-gray-300">Create Chatbot</span> below. You will come straight back here with a ready-to-paste script.</p>
+                        <p className="text-sm text-muted-foreground mt-1">Click <span className="text-foreground">Create Chatbot</span> below. You will come straight back here with a ready-to-paste script.</p>
                       </div>
                     </div>
                   ) : (
                     <>
                       {isActive ? (
-                        <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 flex items-center gap-2 text-sm text-emerald-400">
+                        <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 className="w-4 h-4 shrink-0" /> This chatbot is active and will appear on your website.
                         </div>
                       ) : (
@@ -374,7 +374,7 @@ export default function ChatbotEditor() {
                             <TriangleAlert className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
                             <div>
                               <p className="font-medium text-foreground">This chatbot is {formData.configuration?.status}</p>
-                              <p className="text-sm text-gray-500 mt-1">The widget stays hidden on your website until the chatbot is active. Save after changing it.</p>
+                              <p className="text-sm text-muted-foreground mt-1">The widget stays hidden on your website until the chatbot is active. Save after changing it.</p>
                             </div>
                           </div>
                           <Button size="sm" className="bg-amber-500 hover:bg-amber-600 text-black cursor-pointer" onClick={() => setFormData({ ...formData, configuration: { ...formData.configuration, status: 'active' } as ThemeConfig })}>
@@ -385,10 +385,10 @@ export default function ChatbotEditor() {
 
                       <div className="space-y-2">
                         <Label>Embed script</Label>
-                        <div className="bg-gray-900 rounded-lg p-4 font-mono text-xs sm:text-sm overflow-x-auto">
-                          <code className="text-gray-300 whitespace-pre-wrap break-all">{embedSnippet}</code>
+                        <div className="bg-muted rounded-lg p-4 font-mono text-xs sm:text-sm overflow-x-auto">
+                          <code className="text-foreground whitespace-pre-wrap break-all">{embedSnippet}</code>
                         </div>
-                        <p className='text-xs text-gray-500 flex items-start gap-2'><Info size={15} className="shrink-0 mt-px" />Paste this just before the closing &lt;/body&gt; tag of your website.</p>
+                        <p className='text-xs text-muted-foreground flex items-start gap-2'><Info size={15} className="shrink-0 mt-px" />Paste this just before the closing &lt;/body&gt; tag of your website.</p>
                         <Button className="bg-orange-600 hover:bg-orange-700 cursor-pointer" size="sm" onClick={async () => {
                           try { await navigator.clipboard.writeText(embedSnippet); showToast('Copied to clipboard!', 'success'); }
                           catch { showToast('Copy failed. Select the code and copy it manually.', 'error'); }
@@ -399,10 +399,10 @@ export default function ChatbotEditor() {
 
                       <div className="space-y-2">
                         <Label>Direct link</Label>
-                        <div className="bg-gray-900 rounded-lg p-4 font-mono text-xs sm:text-sm overflow-x-auto">
-                          <code className="text-gray-300 break-all">{`${origin}/v1/embed/${id}`}</code>
+                        <div className="bg-muted rounded-lg p-4 font-mono text-xs sm:text-sm overflow-x-auto">
+                          <code className="text-foreground break-all">{`${origin}/v1/embed/${id}`}</code>
                         </div>
-                        <p className="text-xs text-gray-500">Opens the widget on its own page, handy for sharing or quick testing.</p>
+                        <p className="text-xs text-muted-foreground">Opens the widget on its own page, handy for sharing or quick testing.</p>
                       </div>
                     </>
                   )}
@@ -419,15 +419,15 @@ export default function ChatbotEditor() {
       {/* Navigation Buttons */}
       {isChatbotsLoading ?
         <div className='mt-8'>
-          <Skeleton className='h-20 w-full bg-gray-800' />
+          <Skeleton className='h-20 w-full bg-muted' />
         </div> :
         <div className="flex flex-wrap items-center justify-between gap-3 mt-8 pt-6 border-t border-border">
 
-          <Button className='cursor-pointer bg-gray-700 hover:bg-gray-800 text-white' onClick={goPrev} disabled={currentStep === 0 || isSaving}>
+          <Button className='cursor-pointer bg-secondary hover:bg-secondary/80 text-secondary-foreground' onClick={goPrev} disabled={currentStep === 0 || isSaving}>
             <ChevronLeft className="w-4 h-4 mr-1" /> Previous
           </Button>
 
-          <div className="hidden sm:block text-sm text-gray-500">
+          <div className="hidden sm:block text-sm text-muted-foreground">
             {currentStep + 1} / {steps.length}
           </div>
 
@@ -439,7 +439,7 @@ export default function ChatbotEditor() {
             <div className='flex flex-wrap gap-2 sm:gap-3'>
               {!isNew && (
                 <Link href={`/chatbot/${id}/playground`}>
-                  <Button className='bg-gray-800 hover:bg-gray-900 text-white cursor-pointer transition-colors duration-150'>
+                  <Button className='bg-secondary hover:bg-secondary/80 text-secondary-foreground cursor-pointer transition-colors duration-150'>
                     <Play className="w-4 h-4 mr-1" />
                     Playground
                   </Button>

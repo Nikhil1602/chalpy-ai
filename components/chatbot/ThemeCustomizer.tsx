@@ -80,7 +80,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
     };
 
     return (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
             {/* Controls */}
             <div className="space-y-4">
                 {/* Colors & Gradient */}
@@ -90,7 +90,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                         <CardTitle className="text-base">
                             Colors & Gradient
                         </CardTitle>
-                        <CardDescription className="text-gray-500">Customize the colors and header gradient of your chatbot</CardDescription>
+                        <CardDescription className="text-muted-foreground">Customize the colors and header gradient of your chatbot</CardDescription>
                     </CardHeader>
 
                     <CardContent className="space-y-4">
@@ -98,22 +98,22 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <div className="space-y-1.5">
                                 <Label className="text-xs">Background</Label>
                                 <div className="flex items-center gap-2">
-                                    <input type="color" value={theme.backgroundColor} onChange={(e) => onChange({ ...theme, backgroundColor: e.target.value })} className="w-10 h-10 outline-none border-none cursor-pointer shrink-0" />
-                                    <Input value={theme.backgroundColor} onChange={(e) => onChange({ ...theme, backgroundColor: e.target.value })} className="font-mono text-gray-500 text-xs h-8" />
+                                    <input type="color" aria-label="Background colour" value={theme.backgroundColor} onChange={(e) => onChange({ ...theme, backgroundColor: e.target.value })} className="w-10 h-10 outline-none border-none cursor-pointer shrink-0" />
+                                    <Input aria-label="Background colour (hex)" value={theme.backgroundColor} onChange={(e) => onChange({ ...theme, backgroundColor: e.target.value })} className="font-mono text-muted-foreground text-xs h-8" />
                                 </div>
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs">Text Color</Label>
                                 <div className="flex items-center gap-2">
-                                    <input type="color" value={theme.textColor} onChange={(e) => onChange({ ...theme, textColor: e.target.value })} className="w-10 h-10 outline-none border-none cursor-pointer shrink-0" />
-                                    <Input value={theme.textColor} onChange={(e) => onChange({ ...theme, textColor: e.target.value })} className="font-mono text-gray-500 text-xs h-8" />
+                                    <input type="color" aria-label="Text colour" value={theme.textColor} onChange={(e) => onChange({ ...theme, textColor: e.target.value })} className="w-10 h-10 outline-none border-none cursor-pointer shrink-0" />
+                                    <Input aria-label="Text colour (hex)" value={theme.textColor} onChange={(e) => onChange({ ...theme, textColor: e.target.value })} className="font-mono text-muted-foreground text-xs h-8" />
                                 </div>
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs">Accent / Header</Label>
                                 <div className="flex items-center gap-2">
-                                    <input type="color" value={theme.headerColor} onChange={(e) => onChange({ ...theme, headerColor: e.target.value, accentColor: e.target.value })} className="w-10 h-10 outline-none border-none cursor-pointer shrink-0" />
-                                    <Input value={theme.headerColor} onChange={(e) => onChange({ ...theme, headerColor: e.target.value, accentColor: e.target.value })} className="font-mono text-gray-500 text-xs h-8" />
+                                    <input type="color" aria-label="Accent and header colour" value={theme.headerColor} onChange={(e) => onChange({ ...theme, headerColor: e.target.value, accentColor: e.target.value })} className="w-10 h-10 outline-none border-none cursor-pointer shrink-0" />
+                                    <Input aria-label="Accent and header colour (hex)" value={theme.headerColor} onChange={(e) => onChange({ ...theme, headerColor: e.target.value, accentColor: e.target.value })} className="font-mono text-muted-foreground text-xs h-8" />
                                 </div>
                             </div>
                         </div>
@@ -124,7 +124,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <div className="flex flex-wrap gap-2">
                                 {/* No gradient */}
                                 <button onClick={setNoGradient} className={`w-9 h-9 cursor-pointer bg-transparent rounded-lg border-2 transition-all flex items-center justify-center text-xs font-medium ${isNoGradient ? 'border-white scale-110' : 'border'}`} title="No gradient (solid color)">
-                                    <X className="w-3.5 h-3.5 text-white/80" />
+                                    <X className="w-3.5 h-3.5 text-foreground/80" />
                                 </button>
                                 {/* Presets */}
                                 {gradientPresets.map((g, i) => (
@@ -135,9 +135,9 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             {!isNoGradient && (
                                 <div className="flex items-center gap-2 pt-1">
                                     <Label className="text-xs shrink-0">Custom:</Label>
-                                    <input type="color" value={theme.gradientFrom || '#667eea'} onChange={(e) => updateCustomGradient(e.target.value, theme.gradientTo || '#764ba2')} className="w-8 h-8 rounded cursor-pointer" />
-                                    <span className="text-xs text-gray-500">→</span>
-                                    <input type="color" value={theme.gradientTo || '#764ba2'} onChange={(e) => updateCustomGradient(theme.gradientFrom || '#667eea', e.target.value)} className="w-8 h-8 rounded cursor-pointer" />
+                                    <input type="color" aria-label="Gradient start colour" value={theme.gradientFrom || '#667eea'} onChange={(e) => updateCustomGradient(e.target.value, theme.gradientTo || '#764ba2')} className="w-8 h-8 rounded cursor-pointer" />
+                                    <span className="text-xs text-muted-foreground">→</span>
+                                    <input type="color" aria-label="Gradient end colour" value={theme.gradientTo || '#764ba2'} onChange={(e) => updateCustomGradient(theme.gradientFrom || '#667eea', e.target.value)} className="w-8 h-8 rounded cursor-pointer" />
                                     <div className="flex-1 h-7 rounded-sm" style={{ background: theme.gradient }} />
                                 </div>
                             )}
@@ -149,14 +149,14 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                 <Card>
                     <CardHeader className="pb-3">
                         <CardTitle className="text-base">Typography & Shape</CardTitle>
-                        <CardDescription className="text-gray-500">Customize the font and border radius of your chatbot</CardDescription>
+                        <CardDescription className="text-muted-foreground">Customize the font and border radius of your chatbot</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                                 <Label>Font Family</Label>
                                 <Select value={theme.fontFamily} onValueChange={(v: FontFamily) => onChange({ ...theme, fontFamily: v })}>
-                                    <SelectTrigger className="h-9 w-full">
+                                    <SelectTrigger aria-label="Font family" className="h-9 w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -171,7 +171,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <div className="space-y-1.5">
                                 <Label>Border Radius: <span className='text-orange-600'>{theme.borderRadius}px</span></Label>
                                 <div className='h-9 flex'>
-                                    <Slider value={[theme.borderRadius]} onValueChange={([v]: any) => onChange({ ...theme, borderRadius: v })} min={0} max={32} step={2} />
+                                    <Slider aria-label="Border radius" value={[theme.borderRadius]} onValueChange={([v]: any) => onChange({ ...theme, borderRadius: v })} min={0} max={32} step={2} />
                                 </div>
                             </div>
                         </div>
@@ -182,7 +182,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                 <Card>
                     <CardHeader >
                         <CardTitle className="text-base">Logo & Position</CardTitle>
-                        <CardDescription className="text-gray-500">Upload a custom logo and choose where your chatbot appears on the screen</CardDescription>
+                        <CardDescription className="text-muted-foreground">Upload a custom logo and choose where your chatbot appears on the screen</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4 w-full flex gap-5">
                         <div className="space-y-2 w-full">
@@ -193,12 +193,12 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                                 )}
                                 <label className="cursor-pointer">
                                     <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={handleLogoUpload} className="hidden" />
-                                    <Button className='bg-gray-800 text-gray-500' size="sm" asChild>
+                                    <Button className='bg-muted text-muted-foreground' size="sm" asChild>
                                         <span><Upload className="w-3.5 h-3.5 mr-1" /> Upload</span>
                                     </Button>
                                 </label>
                                 {logoPreview && (
-                                    <Button className='hover:text-red-500 text-red-300 cursor-pointer hover:underline' size="sm" onClick={() => onChange({ ...theme, logoUrl: '' })}>
+                                    <Button className='hover:text-red-500 text-red-600 dark:text-red-300 cursor-pointer hover:underline' size="sm" onClick={() => onChange({ ...theme, logoUrl: '' })}>
                                         Remove
                                     </Button>
                                 )}
@@ -207,7 +207,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                         <div className="space-y-2 w-full">
                             <Label>Widget Position</Label>
                             <Select value={theme.position} onValueChange={(v: ChatbotPosition) => onChange({ ...theme, position: v })}>
-                                <SelectTrigger className="h-9 w-full">
+                                <SelectTrigger aria-label="Widget position" className="h-9 w-full">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -227,21 +227,21 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <MousePointerClick className="w-4 h-4 text-primary" />
                             Launcher Button
                         </CardTitle>
-                        <CardDescription className="text-gray-500">Customize the floating button that opens your chatbot</CardDescription>
+                        <CardDescription className="text-muted-foreground">Customize the floating button that opens your chatbot</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label>Button Color</Label>
                                 <div className="flex items-center gap-2">
-                                    <input type="color" value={launcher.backgroundColor} onChange={(e) => onChange({ ...theme, launcher: { ...launcher, backgroundColor: e.target.value } })} className="w-10 h-10 cursor-pointer shrink-0" />
-                                    <Input value={launcher.backgroundColor} onChange={(e) => onChange({ ...theme, launcher: { ...launcher, backgroundColor: e.target.value } })} className="font-mono text-gray-500 h-10" />
+                                    <input type="color" aria-label="Launcher button colour" value={launcher.backgroundColor} onChange={(e) => onChange({ ...theme, launcher: { ...launcher, backgroundColor: e.target.value } })} className="w-10 h-10 cursor-pointer shrink-0" />
+                                    <Input aria-label="Launcher button colour (hex)" value={launcher.backgroundColor} onChange={(e) => onChange({ ...theme, launcher: { ...launcher, backgroundColor: e.target.value } })} className="font-mono text-muted-foreground h-10" />
                                 </div>
                             </div>
                             <div className="space-y-2">
                                 <Label>Roundness: {launcher.borderRadius}%</Label>
                                 <div className='h-10 flex'>
-                                    <Slider value={[launcher.borderRadius]} onValueChange={([v]: any) => onChange({ ...theme, launcher: { ...launcher, borderRadius: v } })} min={0} max={50} step={5} />
+                                    <Slider aria-label="Launcher roundness" value={[launcher.borderRadius]} onValueChange={([v]: any) => onChange({ ...theme, launcher: { ...launcher, borderRadius: v } })} min={0} max={50} step={5} />
                                 </div>
                             </div>
                         </div>
@@ -250,7 +250,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <Label>Icon Style</Label>
                             <div className="flex flex-wrap gap-2">
                                 {launcherIcons.map((item) => (
-                                    <button key={item.value} onClick={() => onChange({ ...theme, launcher: { ...launcher, icon: item.value, logoUrl: '' } })} className={`flex cursor-pointer items-center gap-1.5 px-3 py-2 rounded-lg border text-xs transition-all ${launcher.icon === item.value && !launcher.logoUrl ? 'border-orange-500 bg-orange-500/10 text-orange-500' : 'border-gray-800 text-gray-500 bg-gray-900 hover:border-gray-500/50'}`}>
+                                    <button key={item.value} onClick={() => onChange({ ...theme, launcher: { ...launcher, icon: item.value, logoUrl: '' } })} className={`flex cursor-pointer items-center gap-1.5 px-3 py-2 rounded-lg border text-xs transition-all ${launcher.icon === item.value && !launcher.logoUrl ? 'border-orange-500 bg-orange-500/10 text-orange-500' : 'border-border text-muted-foreground bg-muted hover:border-border/50'}`}>
                                         {item.icon}
                                         <span className="hidden sm:inline">{item.label}</span>
                                     </button>
@@ -268,12 +268,12 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                                     )}
                                     <label className="cursor-pointer">
                                         <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={handleLauncherLogoUpload} className="hidden" />
-                                        <Button className='bg-gray-800 text-gray-500' asChild>
+                                        <Button className='bg-muted text-muted-foreground' asChild>
                                             <span><Upload className="w-3.5 h-3.5 mr-1" /> Upload</span>
                                         </Button>
                                     </label>
                                     {launcherLogoPreview && (
-                                        <Button className='text-red-300 hover:text-red-500 hover:underline cursor-pointer' onClick={() => onChange({ ...theme, launcher: { ...launcher, logoUrl: '' } })}>
+                                        <Button className='text-red-600 dark:text-red-300 hover:text-red-500 hover:underline cursor-pointer' onClick={() => onChange({ ...theme, launcher: { ...launcher, logoUrl: '' } })}>
                                             Remove
                                         </Button>
                                     )}
@@ -284,7 +284,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <div className="space-y-2 w-full">
                                 <Label>Size: <span className="text-orange-600">{launcher.size}px</span></Label>
                                 <div className='h-8 flex'>
-                                    <Slider value={[launcher.size]} onValueChange={([v]: any) => onChange({ ...theme, launcher: { ...launcher, size: v } })} min={40} max={72} step={4} />
+                                    <Slider aria-label="Launcher size" value={[launcher.size]} onValueChange={([v]: any) => onChange({ ...theme, launcher: { ...launcher, size: v } })} min={40} max={72} step={4} />
                                 </div>
                             </div>
 
@@ -293,7 +293,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                         <div className="space-y-2 w-full">
                             <Label>Padding: <span className="text-orange-600">{launcher.padding ?? 12}px</span></Label>
                             <div className='h-8 flex'>
-                                <Slider value={[launcher.padding ?? 12]} onValueChange={([v]) => onChange({ ...theme, launcher: { ...launcher, padding: v } })} min={4} max={18} step={2} />
+                                <Slider aria-label="Launcher padding" value={[launcher.padding ?? 12]} onValueChange={([v]) => onChange({ ...theme, launcher: { ...launcher, padding: v } })} min={4} max={18} step={2} />
                             </div>
                         </div>
                     </CardContent>

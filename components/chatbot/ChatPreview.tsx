@@ -40,7 +40,7 @@ export function ChatPreview({ theme, botName }: ChatPreviewProps) {
             {/* Floating launcher button */}
             <AnimatePresence>
                 {!isOpen && (
-                    <motion.button initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }} onClick={() => setIsOpen(true)} className={`absolute ${positionClasses[theme.position]} shadow-xl cursor-pointer flex items-center justify-center text-white z-10`} style={{ background: launcher.backgroundColor, borderRadius: `${launcher.borderRadius}%`, width: launcher.size, height: launcher.size, padding: launcher.padding ?? 8 }}>
+                    <motion.button type="button" aria-label="Open preview chat" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }} onClick={() => setIsOpen(true)} className={`absolute ${positionClasses[theme.position]} shadow-xl cursor-pointer flex items-center justify-center text-white z-10`} style={{ background: launcher.backgroundColor, borderRadius: `${launcher.borderRadius}%`, width: launcher.size, height: launcher.size, padding: launcher.padding ?? 8 }}>
                         {renderLauncherContent()}
                     </motion.button>
                 )}
@@ -65,7 +65,7 @@ export function ChatPreview({ theme, botName }: ChatPreviewProps) {
                                     <p className="text-[10px] sm:text-xs opacity-80">Online</p>
                                 </div>
                             </div>
-                            <button onClick={() => setIsOpen(false)} className="hover:bg-white/20 cursor-pointer rounded-full p-1 transition-colors">
+                            <button type="button" aria-label="Close preview chat" onClick={() => setIsOpen(false)} className="hover:bg-white/20 cursor-pointer rounded-full p-1 transition-colors">
                                 <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </button>
                         </div>
@@ -89,8 +89,8 @@ export function ChatPreview({ theme, botName }: ChatPreviewProps) {
 
                         {/* Input */}
                         <div className="px-2.5 sm:px-3 py-2 border-t flex items-center gap-2 shrink-0" style={{ backgroundColor: theme.backgroundColor, borderColor: theme.backgroundColor === '#ffffff' ? '#e5e7eb' : 'rgba(255,255,255,0.2)' }}>
-                            <input placeholder="Type a message..." className="flex-1 text-[11px] sm:text-xs bg-transparent outline-none" style={{ color: theme.textColor }} readOnly />
-                            <button className="w-6 h-6 sm:w-7 sm:h-7 rounded-full cursor-pointer flex items-center justify-center text-white shrink-0" style={{ backgroundColor: theme.accentColor }}>
+                            <input aria-label="Preview message (not sent)" placeholder="Type a message..." className="flex-1 text-[11px] sm:text-xs bg-transparent outline-none" style={{ color: theme.textColor }} readOnly />
+                            <button type="button" aria-label="Send (preview only)" className="w-6 h-6 sm:w-7 sm:h-7 rounded-full cursor-pointer flex items-center justify-center text-white shrink-0" style={{ backgroundColor: theme.accentColor }}>
                                 <Send className="w-3 h-3" />
                             </button>
                         </div>

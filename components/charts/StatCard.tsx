@@ -17,7 +17,7 @@ export default function StatCard({ title, value, change, changeType = 'neutral',
                 <CardContent className="p-6">
                     <div className="flex items-start justify-between">
                         <div>
-                            <p className="text-sm text-gray-500 mb-1">{title}</p>
+                            <p className="text-sm text-muted-foreground mb-1">{title}</p>
                             <p className="text-3xl font-bold text-foreground">{value}</p>
                             {change && (
                                 <p className={cn('text-sm mt-1', changeColors[changeType])}>

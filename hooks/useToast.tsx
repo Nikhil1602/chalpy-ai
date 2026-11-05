@@ -2,9 +2,12 @@
 
 import { toast } from 'react-toastify';
 
+const currentTheme = (): "dark" | "light" =>
+    typeof document !== 'undefined' && !document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+
 const useToast = () => {
 
-    const showToast = (message: string, type: 'success' | 'error' | 'info' | 'warning' = 'info', theme: "dark" | "light" = "dark") => {
+    const showToast = (message: string, type: 'success' | 'error' | 'info' | 'warning' = 'info', theme: "dark" | "light" = currentTheme()) => {
         switch (type) {
             case 'success':
                 toast.success(message, {

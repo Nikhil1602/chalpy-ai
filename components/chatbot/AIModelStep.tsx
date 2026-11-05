@@ -47,26 +47,26 @@ export function AIModelStep({ formData, setFormData }: AIModelStepProps) {
                     <CardTitle className="flex items-center gap-2">
                         Select AI Model
                     </CardTitle>
-                    <CardDescription className='text-gray-500'>Choose the AI model that will power your chatbot</CardDescription>
+                    <CardDescription className='text-muted-foreground'>Choose the AI model that will power your chatbot</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="flex flex-wrap w-full gap-3">
                         {aiPlatforms.map((model) => (
-                            <motion.button key={model.id} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => handleModelSelection(model.id as AIProvider)} className={cn('relative w-[180px] h-[180px] flex items-center flex-col justify-center p-4 cursor-pointer rounded-xl border-2 text-left transition-all duration-200', formData.provider === model.id ? 'border-orange-500 bg-orange-500/5 shadow-lg shadow-orange-500/10' : 'border-border hover:border-orange-500/40 hover:bg-muted/50')}>
+                            <motion.button key={model.id} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => handleModelSelection(model.id as AIProvider)} aria-pressed={formData.provider === model.id} className={cn('relative w-[calc(50%-6px)] sm:w-[160px] aspect-square flex items-center flex-col justify-center p-3 sm:p-4 cursor-pointer rounded-xl border-2 text-left transition-all duration-200', formData.provider === model.id ? 'border-orange-500 bg-orange-500/5 shadow-lg shadow-orange-500/10' : 'border-border hover:border-orange-500/40 hover:bg-muted/50')}>
                                 {formData.provider === model.id && (
                                     <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-orange-500" />
                                 )}
                                 <Image src={model.iconSrc} alt={model.name} width={50} height={50} className="w-8 h-8 mb-2" />
                                 <p className="font-semibold text-foreground">{model.name}</p>
                                 <span className="text-xs bg-orange-500/50 px-2 py-1 rounded-full text-muted-foreground mt-0.5">{model.provider}</span>
-                                {model.id === 'groq' && <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-green-400">Free tier</span>}
+                                {model.id === 'groq' && <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-green-600 dark:text-green-400">Free tier</span>}
                             </motion.button>
                         ))}
                     </div>
                     <div className='mt-5'>
-                        <Label className='mb-2'>Choose model</Label>
+                        <Label htmlFor="model" className='mb-2'>Choose model</Label>
                         <Select value={selectedModel} onValueChange={(val) => setFormData({ ...formData, model: val })}>
-                            <SelectTrigger className="h-9 w-full">
+                            <SelectTrigger id="model" className="h-9 w-full">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -84,21 +84,21 @@ export function AIModelStep({ formData, setFormData }: AIModelStepProps) {
             <Card>
                 <CardHeader>
                     <CardTitle>API Key</CardTitle>
-                    <CardDescription className='text-gray-500'>
+                    <CardDescription className='text-muted-foreground'>
                         Enter your API key for {aiPlatforms.find(m => m.id === formData.provider)?.name || 'the selected model'}.
                         Your key is encrypted before it is stored and is never sent to your website visitors.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-2">
-                        <Label>API Key</Label>
+                        <Label htmlFor="api-key">API Key</Label>
                         <div className="relative">
-                            <Input type={showKey ? 'text' : 'password'} placeholder={keyIsSaved ? `Saved key ${formData.apiKeyPreview ?? ''} — leave blank to keep it` : `Enter your ${aiPlatforms.find(m => m.id === formData.provider)?.provider} API key...`} value={formData.apiKey} onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })} className="pr-10 font-mono text-sm" />
-                            <button type="button" aria-label={showKey ? 'Hide API key' : 'Show API key'} onClick={() => setShowKey(!showKey)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground transition-colors">
+                            <Input id="api-key" autoComplete="off" type={showKey ? 'text' : 'password'} placeholder={keyIsSaved ? `Saved key ${formData.apiKeyPreview ?? ''} — leave blank to keep it` : `Enter your ${aiPlatforms.find(m => m.id === formData.provider)?.provider} API key...`} value={formData.apiKey} onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })} className="pr-10 font-mono text-sm" />
+                            <button type="button" aria-label={showKey ? 'Hide API key' : 'Show API key'} onClick={() => setShowKey(!showKey)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
                                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
                         </div>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-muted-foreground">
                             {formData.provider === 'chatgpt' && <span>Get your API key frome <Link className='text-blue-500' href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</Link></span>}
                             {formData.provider === 'claude' && <span>Get your API key from <Link className='text-blue-500' href="https://platform.claude.com/settings/keys" target="_blank">platform.claude.com</Link></span>}
                             {formData.provider === 'gemini' && <span>Get your API key from <Link className='text-blue-500' href="https://aistudio.google.com/api-keys" target="_blank">aistudio.google.com</Link></span>}
