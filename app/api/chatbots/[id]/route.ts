@@ -1,265 +1,191 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { requireWorkspace } from "@/lib/session";
+import { encryptSecret } from "@/lib/crypto";
+import { chatbotInclude, pickConfiguration, pickLauncher, toClientChatbot, TONES } from "@/lib/chatbots";
+import { SUPPORTED_PROVIDERS } from "@/lib/ai-router";
+
+type Ctx = { params: Promise<{ id: string }> };
 
 /* GET CHATBOT BY ID */
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(_req: Request, { params }: Ctx) {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
+    const { workspaceId } = auth;
 
     try {
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
         const { id } = await params;
 
-        if (!id || !workspaceId) {
-            return new Response("Missing required params", { status: 400 });
-        }
-
-        const chatbot = await prisma.chatbot.findUnique({
-            where: { id: id, workspaceId: workspaceId },
-            include: {
-                configuration: {
-                    include: {
-                        launcher: true
-                    }
-                },
-                knowledgeLinks: true,
-                guardrailLinks: {
-                    include: {
-                        guardrail: true
-                    }
-                }
-            }
-        });
-
-        const allKnowledge = await prisma.knowledgeFile.findMany({
-            where: { workspaceId }
-        });
-
-        const allGuardrails = await prisma.guardrail.findMany({
-            where: { workspaceId: workspaceId },
-            orderBy: {
-                createdAt: "desc"
-            }
-        });
-
-        const enabledIds = new Set(chatbot?.guardrailLinks.map(g => g.guardrailId));
-
-        const enabledKnowledgeIds = new Set(chatbot?.knowledgeLinks.map(k => k.fileId));
-
-        const guardrails = allGuardrails.map(g => ({
-            ...g,
-            enabled: enabledIds.has(g.id)
-        }));
-
-        const knowledge = allKnowledge.map(k => ({
-            ...k,
-            enabled: enabledKnowledgeIds.has(k.id)
-        }));
-
-        const modifiedChatbot = {
-            ...chatbot,
-            guardrails,
-            knowledge
-        }
+        const chatbot = await prisma.chatbot.findFirst({ where: { id, workspaceId }, include: chatbotInclude });
 
         if (!chatbot) {
-            return new NextResponse("Chatbot not found", { status: 404 });
+            return NextResponse.json({ error: "Chatbot not found" }, { status: 404 });
         }
 
-        return NextResponse.json(modifiedChatbot);
+        const [allKnowledge, allGuardrails] = await Promise.all([
+            prisma.knowledgeFile.findMany({ where: { workspaceId }, orderBy: { createdAt: "desc" } }),
+            prisma.guardrail.findMany({ where: { workspaceId }, orderBy: { createdAt: "desc" } }),
+        ]);
+
+        const enabledGuardrails = new Set(chatbot.guardrailLinks.map(g => g.guardrailId));
+        const enabledKnowledge = new Set(chatbot.knowledgeLinks.map(k => k.fileId));
+
+        return NextResponse.json(toClientChatbot({
+            ...chatbot,
+            guardrails: allGuardrails.map(g => ({ ...g, enabled: enabledGuardrails.has(g.id) })),
+            knowledge: allKnowledge.map(k => ({ ...k, enabled: enabledKnowledge.has(k.id) })),
+        }));
 
     } catch (error) {
 
         console.error("Fetch chatbot error:", error);
-        return new NextResponse("Failed to fetch chatbot", { status: 500 });
+        return NextResponse.json({ error: "Failed to fetch chatbot" }, { status: 500 });
 
     }
 
 }
 
 /* UPDATE CHATBOT */
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(req: Request, { params }: Ctx) {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
+    const { workspaceId } = auth;
 
     try {
 
-        const body = await req.json();
         const { id } = await params;
+        const body = await req.json();
+        const { name, description, role, systemPrompt, tone, enableMemory, knowledgeIds = [], guardrailIds = [], configuration } = body;
 
-        const { name, description, role, systemPrompt, tone, enableMemory, aiModel, knowledgeIds = [], guardrailIds = [], configuration } = body;
-        const { provider, model, apiKey } = aiModel || {};
+        // Accept both the flat shape the UI sends and the legacy nested `aiModel` shape.
+        const provider = body.provider ?? body.aiModel?.provider;
+        const model = body.model ?? body.aiModel?.model;
+        const apiKey: string | undefined = (body.apiKey ?? body.aiModel?.apiKey)?.trim() || undefined;
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
+        const existing = await prisma.chatbot.findFirst({
+            where: { id, workspaceId },
+            select: { id: true, provider: true, apiKey: true, configurationId: true },
+        });
 
-        if (!id || !workspaceId) {
-            return new Response("Missing required params", { status: 400 });
+        if (!existing) {
+            return NextResponse.json({ error: "Chatbot not found" }, { status: 404 });
         }
 
-        /* validate files */
-        const validFiles = await prisma.knowledgeFile.findMany({
-            where: {
-                id: { in: knowledgeIds },
-                workspaceId: workspaceId
-            },
-            select: { id: true }
-        });
+        if (name !== undefined && !String(name).trim()) {
+            return NextResponse.json({ error: "Name is required" }, { status: 400 });
+        }
 
-        const validIds = validFiles.map(f => f.id);
+        if (provider !== undefined && !SUPPORTED_PROVIDERS.includes(provider)) {
+            return NextResponse.json({ error: "Unsupported AI provider" }, { status: 400 });
+        }
 
-        const validGuardrails = await prisma.guardrail.findMany({
-            where: {
-                id: { in: guardrailIds }
-            },
-            select: { id: true }
-        });
+        // Switching provider without a new key would send the old provider's key to the new one.
+        if (provider && provider !== existing.provider && !apiKey) {
+            return NextResponse.json({ error: "Please enter an API key for the new provider" }, { status: 400 });
+        }
 
-        const validGuardrailIds = validGuardrails.map(g => g.id);
+        const [validFiles, validGuardrails] = await Promise.all([
+            prisma.knowledgeFile.findMany({ where: { id: { in: knowledgeIds }, workspaceId }, select: { id: true } }),
+            prisma.guardrail.findMany({ where: { id: { in: guardrailIds }, workspaceId }, select: { id: true } }),
+        ]);
 
-        let configId = configuration?.id;
+        const configData = pickConfiguration(configuration);
+        const launcher = pickLauncher(configuration?.launcher);
 
-        if (configId) {
+        // Legacy bots without a configuration get one first.
+        let configurationId = existing.configurationId;
 
-            await prisma.configuration.update({
-                where: { id: configId },
-                data: {
-                    status: configuration?.status ?? "draft",
-                    backgroundColor: configuration?.backgroundColor,
-                    gradient: configuration?.gradient,
-                    gradientFrom: configuration?.gradientFrom,
-                    gradientTo: configuration?.gradientTo,
-                    textColor: configuration?.textColor,
-                    borderRadius: configuration?.borderRadius,
-                    fontFamily: configuration?.fontFamily,
-                    logoUrl: configuration?.logoUrl,
-                    position: configuration?.position,
-                    accentColor: configuration?.accentColor,
-                    headerColor: configuration?.headerColor,
-
-                    launcher: configuration?.launcher ? {
-                        upsert: {
-                            create: {
-                                backgroundColor: configuration.launcher?.backgroundColor,
-                                borderRadius: configuration.launcher?.borderRadius,
-                                padding: configuration.launcher?.padding,
-                                icon: configuration.launcher?.icon,
-                                logoUrl: configuration.launcher?.logoUrl,
-                                size: configuration.launcher?.size,
-                            },
-                            update: {
-                                backgroundColor: configuration.launcher?.backgroundColor,
-                                borderRadius: configuration.launcher?.borderRadius,
-                                padding: configuration.launcher?.padding,
-                                icon: configuration.launcher?.icon,
-                                logoUrl: configuration.launcher?.logoUrl,
-                                size: configuration.launcher?.size,
-                            }
-                        }
-                    } : undefined
-                }
+        if (!configurationId) {
+            const created = await prisma.configuration.create({
+                data: { ...configData, launcher: launcher ? { create: launcher } : undefined },
             });
-
+            configurationId = created.id;
         }
 
-        const chatbot = await prisma.chatbot.update({
-
-            where: { id: id },
-
-            data: {
-                name,
-                description,
-                role,
-                systemPrompt,
-                tone,
-                enableMemory,
-                workspaceId,
-                provider,
-                model,
-                apiKey,
-
-                configurationId: configId,
-
-                /* reset knowledge links */
-                knowledgeLinks: {
-                    deleteMany: {},
-                    create: validIds.map(id => ({
-                        fileId: id
-                    }))
+        // Batched (non-interactive) transaction: one round trip, so it can't hit the
+        // interactive-transaction timeout on a high-latency database connection.
+        const [, chatbot] = await prisma.$transaction([
+            prisma.configuration.update({
+                where: { id: configurationId },
+                data: {
+                    ...configData,
+                    launcher: launcher ? { upsert: { create: launcher, update: launcher } } : undefined,
                 },
+            }),
+            prisma.chatbot.update({
+                where: { id },
+                data: {
+                    name: name !== undefined ? String(name).trim().slice(0, 100) : undefined,
+                    description,
+                    role,
+                    systemPrompt,
+                    tone: TONES.includes(tone) ? tone : undefined,
+                    enableMemory: typeof enableMemory === "boolean" ? enableMemory : undefined,
+                    provider,
+                    model,
+                    apiKey: apiKey ? encryptSecret(apiKey) : undefined, // blank = keep saved key
+                    configurationId,
 
-                guardrailLinks: {
-                    deleteMany: {},
-                    create: validGuardrailIds.map(id => ({
-                        guardrailId: id
-                    }))
-                }
+                    knowledgeLinks: {
+                        deleteMany: {},
+                        create: validFiles.map(f => ({ fileId: f.id })),
+                    },
 
-            },
+                    guardrailLinks: {
+                        deleteMany: {},
+                        create: validGuardrails.map(g => ({ guardrailId: g.id })),
+                    },
+                },
+                include: chatbotInclude,
+            }),
+        ]);
 
-            include: {
-                configuration: {
-                    include: {
-                        launcher: true
-                    }
-                }
-            },
-
-        });
-
-        return NextResponse.json(chatbot);
+        return NextResponse.json(toClientChatbot(chatbot));
 
     } catch (error) {
+
         console.error("Update chatbot error:", error);
-        return new NextResponse("Failed to update chatbot", { status: 500 });
+        return NextResponse.json({ error: "Failed to update chatbot" }, { status: 500 });
+
     }
 
 }
 
 /* DELETE CHATBOT */
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(_req: Request, { params }: Ctx) {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
+    const { workspaceId } = auth;
 
     try {
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
         const { id } = await params;
 
-        if (!id || !workspaceId) {
-            return new Response("Missing required params", { status: 400 });
-        }
-
         const chatbot = await prisma.chatbot.findFirst({
-            where: { id: id, workspaceId: workspaceId },
-            select: { id: true, configurationId: true }
+            where: { id, workspaceId },
+            select: { id: true, configurationId: true },
         });
 
         if (!chatbot) {
-            return new Response("Chatbot not found", { status: 404 });
+            return NextResponse.json({ error: "Chatbot not found" }, { status: 404 });
         }
 
-        const configId = chatbot.configurationId;
-
-        await prisma.chatbot.delete({
-            where: { id }
-        });
-
-        if (configId) {
-
-            await prisma.launcherConfig.deleteMany({
-                where: { configurationId: configId }
-            });
-
-            await prisma.configuration.deleteMany({
-                where: { id: configId }
-            });
-
-        }
+        // Launcher cascades from Configuration.
+        await prisma.$transaction([
+            prisma.chatbot.delete({ where: { id } }),
+            ...(chatbot.configurationId ? [prisma.configuration.deleteMany({ where: { id: chatbot.configurationId } })] : []),
+        ]);
 
         return NextResponse.json({ success: true, id: chatbot.id });
 
     } catch (error) {
 
         console.error("Delete chatbot error:", error);
-        return new NextResponse("Failed to delete chatbot", { status: 500 });
+        return NextResponse.json({ error: "Failed to delete chatbot" }, { status: 500 });
 
     }
 

@@ -24,8 +24,8 @@ export default function ResetPasswordPage() {
 
         e.preventDefault();
 
-        if (password.length < 6) {
-            showToast("Password must be at least 6 characters", "error");
+        if (password.length < 8) {
+            showToast("Password must be at least 8 characters", "error");
             return;
         }
 
@@ -33,14 +33,15 @@ export default function ResetPasswordPage() {
 
         const res = await fetch("/api/reset", {
             method: "POST",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ token, password }),
-        });
+        }).catch(() => null);
 
-        const data = await res.json();
+        const data = await res?.json().catch(() => ({}));
         setLoading(false);
 
-        if (!res.ok) {
-            showToast("Reset link expired or invalid", "error");
+        if (!res?.ok) {
+            showToast(data?.error === "WEAK_PASSWORD" ? "Password must be at least 8 characters" : res?.status === 429 ? "Too many attempts. Please try again later." : "Reset link expired or invalid", "error");
             return;
         }
 
@@ -74,7 +75,7 @@ export default function ResetPasswordPage() {
                             <div className="relative">
 
                                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                                <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required className="w-full pl-10 pr-12 border border-border bg-gray-900 py-3 rounded-xl text-gray-100 selection:bg-orange-800 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50 transition-all duration-200" placeholder="••••••••" />
+                                <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" aria-label="New password" className="w-full pl-10 pr-12 border border-border bg-gray-900 py-3 rounded-xl text-gray-100 selection:bg-orange-800 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50 transition-all duration-200" placeholder="••••••••" />
 
                                 <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500">
                                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}

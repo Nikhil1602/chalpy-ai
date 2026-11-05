@@ -1,31 +1,27 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { requireWorkspace } from "@/lib/session";
 
 /* CREATE GUARDRAIL */
 export async function POST(req: Request) {
 
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
+
     try {
 
-        const body = await req.json();
-        const { name, description } = body;
+        const { name, description } = await req.json();
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
-
-        if (!name) {
-            return new NextResponse("Guardrail name is required", { status: 400 });
-        }
-
-        if (!workspaceId) {
-            return new NextResponse("workspace id is missing", { status: 400 });
+        if (!name?.trim()) {
+            return NextResponse.json({ error: "Guardrail name is required" }, { status: 400 });
         }
 
         const guardrail = await prisma.guardrail.create({
             data: {
-                name,
-                description,
-                workspaceId: workspaceId
-            }
+                name: String(name).trim().slice(0, 120),
+                description: typeof description === "string" ? description.trim().slice(0, 1000) : null,
+                workspaceId: auth.workspaceId,
+            },
         });
 
         return NextResponse.json(guardrail);
@@ -33,29 +29,23 @@ export async function POST(req: Request) {
     } catch (error) {
 
         console.error("Create guardrail error:", error);
-        return new NextResponse("Failed to create guardrail", { status: 500 });
+        return NextResponse.json({ error: "Failed to create guardrail" }, { status: 500 });
 
     }
 
 }
 
-/* GET ALL GUARDRAILS */
-export async function GET(req: Request) {
+/* LIST GUARDRAILS */
+export async function GET() {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
 
     try {
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
-
-        if (!workspaceId) {
-            return new NextResponse("workspace id is missing", { status: 400 });
-        }
-
         const guardrails = await prisma.guardrail.findMany({
-            where: { workspaceId: workspaceId },
-            orderBy: {
-                createdAt: "desc"
-            }
+            where: { workspaceId: auth.workspaceId },
+            orderBy: { createdAt: "desc" },
         });
 
         return NextResponse.json(guardrails);
@@ -63,7 +53,7 @@ export async function GET(req: Request) {
     } catch (error) {
 
         console.error("Fetch guardrails error:", error);
-        return new NextResponse("Failed to fetch guardrails", { status: 500 });
+        return NextResponse.json({ error: "Failed to fetch guardrails" }, { status: 500 });
 
     }
 

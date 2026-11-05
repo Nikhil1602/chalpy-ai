@@ -7,7 +7,7 @@ export async function proxy(req: NextRequest) {
     const { pathname } = req.nextUrl
 
     // allow landing page separately
-    if (pathname === "/" || pathname.startsWith("/auth") || pathname.startsWith("/api") || pathname.startsWith("/verify") || pathname.startsWith("/reset") || pathname.startsWith("/widget") || pathname.startsWith("/embed") || pathname.startsWith("/v1/embed")) {
+    if (pathname === "/" || pathname.startsWith("/auth") || pathname.startsWith("/api") || pathname.startsWith("/verify") || pathname.startsWith("/reset") || pathname.startsWith("/invalid") || pathname.startsWith("/widget") || pathname.startsWith("/embed") || pathname.startsWith("/v1/embed")) {
         return NextResponse.next()
     }
 

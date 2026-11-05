@@ -62,13 +62,12 @@ export default function ChatbotEditor() {
 
   const handleSave = async () => {
 
-    if (isNew) {
-      await handleSaveAdd({ selectedGuardrailIds, selectedKnowledgeIds });
-    } else {
-      await handleSaveUpdate({ selectedGuardrailIds, selectedKnowledgeIds, id: id as string ?? null })
-    }
+    const saved = isNew
+      ? await handleSaveAdd({ selectedGuardrailIds, selectedKnowledgeIds })
+      : await handleSaveUpdate({ selectedGuardrailIds, selectedKnowledgeIds, id: id as string });
 
-    router.push(`/chatbot`);
+    // Stay on the page (with the user's input intact) if the save failed.
+    if (saved) router.push(`/chatbot`);
 
   };
 

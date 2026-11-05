@@ -1,78 +1,43 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { Workspace, WorkspaceContextType } from '@/types';
 import { useChatbot, useGuardrails, useKnowledgeBase } from '@/hooks';
+import { signOut } from 'next-auth/react';
+import axios from 'axios';
 
 const WorkspaceContext = createContext<WorkspaceContextType | undefined>(undefined);
 
-// Mock data
-const mockWorkspace: Workspace = {
-    id: 'workspace-1',
-    name: 'My Workspace',
-    slug: 'my-workspace',
-    ownerId: 'user-1',
-    members: [
-        {
-            id: 'member-1',
-            userId: 'user-1',
-            email: 'demo@botforge.ai',
-            name: 'Demo User',
-            role: 'owner',
-        },
-    ],
-    createdAt: new Date(),
-};
-
-// const mockChatbots: Chatbot[] = [
-//     {
-//         id: 'bot-1',
-//         name: 'Customer Support',
-//         description: 'Handles customer inquiries 24/7',
-//         systemPrompt: 'You are a helpful customer support agent...',
-//         tone: 'professional',
-//         role: 'Support Agent',
-//         enableMemory: true,
-//         guardrails: [
-//             { id: 'g1', name: 'No harmful content', description: 'Prevents harmful responses', enabled: true },
-//             { id: 'g2', name: 'Stay on topic', description: 'Keeps conversations focused', enabled: true },
-//         ],
-//         createdAt: new Date('2024-01-15'),
-//         updatedAt: new Date('2024-02-01'),
-//         status: 'active',
-//         workspaceId: 'workspace-1',
-//         theme: defaultTheme,
-//         aiModel: defaultAIModel,
-//         knowledgeIds: []
-//     },
-//     {
-//         id: 'bot-2',
-//         name: 'Sales Assistant',
-//         description: 'Helps qualify leads and answer product questions',
-//         systemPrompt: 'You are a knowledgeable sales assistant...',
-//         tone: 'friendly',
-//         role: 'Sales Rep',
-//         enableMemory: true,
-//         guardrails: [],
-//         createdAt: new Date('2024-01-20'),
-//         updatedAt: new Date('2024-01-25'),
-//         status: 'draft',
-//         workspaceId: 'workspace-1',
-//         theme: defaultTheme,
-//         aiModel: defaultAIModel,
-//         knowledgeIds: []
-//     },
-// ];
-
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
-    const [currentWorkspace, setCurrentWorkspace] = useState<Workspace | null>(mockWorkspace);
-    const guardrails = useGuardrails(currentWorkspace?.id);
-    const chatbots = useChatbot(currentWorkspace?.id);
-    const knowledgeBase = useKnowledgeBase(currentWorkspace?.id);
+    const [currentWorkspace, setCurrentWorkspace] = useState<Workspace | null>(null);
+    const [isWorkspaceLoading, setWorkspaceLoading] = useState(true);
+
+    useEffect(() => {
+
+        let cancelled = false;
+
+        axios.get<Workspace>("/api/workspace")
+            .then(res => { if (!cancelled) setCurrentWorkspace(res.data); })
+            .catch(err => {
+                console.error("Failed to load workspace", err);
+                // Session expired or user deleted → back to sign in.
+                if (err?.response?.status === 401) signOut({ callbackUrl: "/auth" });
+            })
+            .finally(() => { if (!cancelled) setWorkspaceLoading(false); });
+
+        return () => { cancelled = true; };
+
+    }, []);
+
+    // The server derives the workspace from the session; the id here only gates when data loads.
+    const workspaceId = currentWorkspace?.id ?? "";
+    const guardrails = useGuardrails(workspaceId);
+    const chatbots = useChatbot(workspaceId);
+    const knowledgeBase = useKnowledgeBase(workspaceId);
 
     return (
-        <WorkspaceContext.Provider value={{ currentWorkspace, setCurrentWorkspace, ...chatbots, ...guardrails, ...knowledgeBase }}>
+        <WorkspaceContext.Provider value={{ currentWorkspace, setCurrentWorkspace, isWorkspaceLoading, ...chatbots, ...guardrails, ...knowledgeBase }}>
             {children}
         </WorkspaceContext.Provider>
     );

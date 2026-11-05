@@ -75,6 +75,10 @@ export interface Chatbot {
     workspaceId: string;
     configuration: ThemeConfig;
     apiKey: string;
+    /** true when an encrypted key is stored server-side (the key itself is never sent to the browser) */
+    hasApiKey?: boolean;
+    /** e.g. "••••abcd" */
+    apiKeyPreview?: string | null;
     model: string;
     provider: AIProvider;
     knowledgeIds: string[];
@@ -136,11 +140,11 @@ export interface WidgetCustomization {
 export interface Workspace {
     id: string;
     name: string;
-    slug: string;
-    ownerId: string;
-    members: WorkspaceMember[];
+    slug?: string;
+    ownerId?: string;
+    members?: WorkspaceMember[];
     plan?: 'free' | 'pro' | 'enterprise';
-    createdAt: Date;
+    createdAt?: Date;
 };
 
 export interface WorkspaceMember {
@@ -238,7 +242,7 @@ export interface ChatInterfaceProps {
     chatbot: Chatbot;
     isLoading: boolean;
     selectedIds: string[];
-    onSendMessage: (message: string, selectedIds: string[], tone: Chatbot["tone"], enabledMemory: boolean) => void;
+    onSendMessage: (message: string) => void;
     placeholder?: string;
     showSources?: boolean;
 }
@@ -279,8 +283,8 @@ export interface ChatbotHookTypes {
     updateChatbot: (id: string, updates: Partial<Chatbot>, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string>) => Promise<any>;
     deleteChatbot: (id: string) => Promise<void>;
     getChatbot: (id: string) => Chatbot | undefined;
-    handleSaveAdd: ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<void>;
-    handleSaveUpdate: ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string; selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<any>;
+    handleSaveAdd: ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
+    handleSaveUpdate: ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string; selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
     isChatbotsLoading: boolean;
     formData: Partial<Chatbot>;
     setFormData: Dispatch<SetStateAction<Partial<Chatbot>>>;
@@ -306,6 +310,7 @@ export interface KnowledgeBaseHookTypes {
 
 export interface WorkspaceContextType {
     currentWorkspace: Workspace | null;
+    isWorkspaceLoading: boolean;
     setCurrentWorkspace: Dispatch<SetStateAction<Workspace | null>>;
     isGuardrailLoading: Boolean;
     guardrails: [] | GuardrailRule[];
@@ -319,7 +324,7 @@ export interface WorkspaceContextType {
     updateChatbot: (id: string, updates: Partial<Chatbot>, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string>) => Promise<any>;
     deleteChatbot: (id: string) => Promise<void>;
     getChatbot: (id: string) => Chatbot | undefined;
-    handleSaveAdd: ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<void>;
+    handleSaveAdd: ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
     handleSaveUpdate: ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string; selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<any>;
     isChatbotsLoading: boolean;
     formData: Partial<Chatbot>;

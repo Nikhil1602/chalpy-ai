@@ -5,26 +5,27 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SessionProvider } from "next-auth/react";
 import { ToastContainer } from 'react-toastify';
 import { useState } from "react";
-import { WorkspaceProvider } from "@/store/WorkspaceContext";
 import { AuthProvider } from "@/store/AuthContext";
 
+/*
+  App-wide providers only. Workspace data (chatbots, files, guardrails) is provided by
+  app/(dashboard)/layout.tsx so public pages (landing, auth, embed) never load it.
+*/
 export function Providers({ children }: { children: React.ReactNode }) {
 
     const [queryClient] = useState(() => new QueryClient());
 
     return (
-        <QueryClientProvider client={queryClient}>
-            <AuthProvider>
-                <WorkspaceProvider>
+        <SessionProvider>
+            <QueryClientProvider client={queryClient}>
+                <AuthProvider>
                     <TooltipProvider>
-                        <SessionProvider>
-                            {children}
-                            <ToastContainer />
-                        </SessionProvider>
+                        {children}
+                        <ToastContainer />
                     </TooltipProvider>
-                </WorkspaceProvider>
-            </AuthProvider>
-        </QueryClientProvider>
+                </AuthProvider>
+            </QueryClientProvider>
+        </SessionProvider>
     );
 
 }

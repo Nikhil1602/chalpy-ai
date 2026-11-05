@@ -7,7 +7,7 @@ import useToast from './useToast';
 
 const useGuardrails = (workspaceId: string = "") => {
 
-    const [isGuardrailLoading, setGuardrailLoading] = useState<Boolean>(false);
+    const [isGuardrailLoading, setGuardrailLoading] = useState<boolean>(false);
     const [guardrails, setGuardrails] = useState<GuardrailRule[] | []>([]);
     const { showToast } = useToast();
 
@@ -16,11 +16,10 @@ const useGuardrails = (workspaceId: string = "") => {
         try {
 
             setGuardrailLoading(true);
-            const resp = await axios.get(`/api/guardrails?workspaceId=${workspaceId}`);
+            const resp = await axios.get(`/api/guardrails`);
             const result = resp.data;
 
-            if (result.length)
-                setGuardrails(result);
+            setGuardrails(Array.isArray(result) ? result : []);
 
         } catch (err) {
 
@@ -36,8 +35,8 @@ const useGuardrails = (workspaceId: string = "") => {
     }
 
     useEffect(() => {
-        workspaceId !== "" && getAllGuardrails();
-    }, []);
+        if (workspaceId) getAllGuardrails();
+    }, [workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const addGuardrail = async (rule: Omit<GuardrailRule, 'id' | 'enabled'>) => {
 
@@ -50,7 +49,7 @@ const useGuardrails = (workspaceId: string = "") => {
                 description: rule.description
             };
 
-            const resp = await axios.post(`/api/guardrails?workspaceId=${workspaceId}`, reqBody);
+            const resp = await axios.post(`/api/guardrails`, reqBody);
             const result = resp.data;
 
             if (result) {
@@ -76,7 +75,7 @@ const useGuardrails = (workspaceId: string = "") => {
 
             setGuardrailLoading(true);
 
-            const resp = await axios.put(`/api/guardrails/${id}?workspaceId=${workspaceId}`, updates);
+            const resp = await axios.put(`/api/guardrails/${id}`, updates);
             const result = resp.data;
 
             if (result) {
@@ -102,7 +101,7 @@ const useGuardrails = (workspaceId: string = "") => {
 
             setGuardrailLoading(true);
 
-            const resp = await axios.delete(`/api/guardrails/${id}?workspaceId=${workspaceId}`);
+            const resp = await axios.delete(`/api/guardrails/${id}`);
             const result = resp.data;
 
             if (result.id) {

@@ -29,7 +29,7 @@ const useStepper = ({ isNew, formData }: { isNew: boolean, formData: any }) => {
             case 1:
                 if (!formData?.provider) return 'Please select an AI provider';
                 if (!formData?.model) return 'Please select a model';
-                if (!formData?.apiKey?.trim()) return 'Please enter an API key';
+                if (!formData?.apiKey?.trim() && !formData?.hasApiKey) return 'Please enter an API key';
                 return null;
             case 2:
                 if (!formData.systemPrompt?.trim()) return 'Please provide a system prompt';

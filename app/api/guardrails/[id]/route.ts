@@ -1,25 +1,22 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { requireWorkspace } from "@/lib/session";
+
+type Ctx = { params: Promise<{ id: string }> };
 
 /* GET GUARDRAIL BY ID */
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(_req: Request, { params }: Ctx) {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
 
     try {
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
         const { id } = await params;
-
-        if (!id || !workspaceId) {
-            return new Response("Missing required params", { status: 400 });
-        }
-
-        const guardrail = await prisma.guardrail.findUnique({
-            where: { id: id, workspaceId: workspaceId }
-        });
+        const guardrail = await prisma.guardrail.findFirst({ where: { id, workspaceId: auth.workspaceId } });
 
         if (!guardrail) {
-            return new NextResponse("Guardrail not found", { status: 404 });
+            return NextResponse.json({ error: "Guardrail not found" }, { status: 404 });
         }
 
         return NextResponse.json(guardrail);
@@ -27,76 +24,72 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     } catch (error) {
 
         console.error("Fetch guardrail error:", error);
-        return new NextResponse("Failed to fetch guardrail", { status: 500 });
+        return NextResponse.json({ error: "Failed to fetch guardrail" }, { status: 500 });
 
     }
 
 }
 
-/* PUT GUARDRAIL BY ID */
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+/* UPDATE GUARDRAIL */
+export async function PUT(req: Request, { params }: Ctx) {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
 
     try {
 
         const { id } = await params;
+        const { name, description } = await req.json();
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
-
-        if (!id || !workspaceId) {
-            return new Response("Missing required params", { status: 400 });
+        if (name !== undefined && !String(name).trim()) {
+            return NextResponse.json({ error: "Guardrail name is required" }, { status: 400 });
         }
 
-        const body = await req.json();
-        const { name, description } = body;
-
-        if (!name && !description) {
-            return new Response("Nothing to update", { status: 400 });
-        }
-
-        const updatedGuardrail = await prisma.guardrail.update({
-            where: {
-                id: id
-            },
+        const result = await prisma.guardrail.updateMany({
+            where: { id, workspaceId: auth.workspaceId },
             data: {
-                name,
-                description
-            }
+                name: name !== undefined ? String(name).trim().slice(0, 120) : undefined,
+                description: typeof description === "string" ? description.trim().slice(0, 1000) : undefined,
+            },
         });
 
-        return NextResponse.json(updatedGuardrail);
+        if (result.count === 0) {
+            return NextResponse.json({ error: "Guardrail not found" }, { status: 404 });
+        }
+
+        const updated = await prisma.guardrail.findUnique({ where: { id } });
+        return NextResponse.json(updated);
 
     } catch (error) {
 
         console.error("Update guardrail error:", error);
-        return new NextResponse("Failed to update guardrail", { status: 500 });
+        return NextResponse.json({ error: "Failed to update guardrail" }, { status: 500 });
 
     }
+
 }
 
 /* DELETE GUARDRAIL */
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(_req: Request, { params }: Ctx) {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
 
     try {
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
         const { id } = await params;
+        const result = await prisma.guardrail.deleteMany({ where: { id, workspaceId: auth.workspaceId } });
 
-        if (!id || !workspaceId) {
-            return new Response("Missing required params", { status: 400 });
+        if (result.count === 0) {
+            return NextResponse.json({ error: "Guardrail not found" }, { status: 404 });
         }
 
-        const data = await prisma.guardrail.delete({
-            where: { id: id, workspaceId: workspaceId }
-        });
-
-        return NextResponse.json({ success: true, id: data.id });
+        return NextResponse.json({ success: true, id });
 
     } catch (error) {
 
         console.error("Delete guardrail error:", error);
-        return new NextResponse("Failed to delete guardrail", { status: 500 });
+        return NextResponse.json({ error: "Failed to delete guardrail" }, { status: 500 });
 
     }
 

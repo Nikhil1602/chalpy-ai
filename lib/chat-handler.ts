@@ -1,150 +1,167 @@
 import { embeddings } from "@/lib/embeddings";
-import { prisma } from "@/lib/prisma";
-import { generateAIResponse } from "@/lib/ai-router";
-import { NextResponse } from "next/server";
-import { ChatHandlePropTypes, Tone } from "@/types";
+import { generateAIResponse, ChatTurn, SUPPORTED_PROVIDERS } from "@/lib/ai-router";
+import { searchChunks } from "@/lib/indexing";
+import { decryptSecret } from "@/lib/crypto";
 import { ALLOWED_TONES } from "@/lib/constants";
+import { Tone } from "@/types";
+
+export const MAX_MESSAGE_LENGTH = 4000;
+const MAX_HISTORY_TURNS = 10;
+
+export type ChatbotForChat = {
+    name: string;
+    role: string;
+    workspaceId: string;
+    provider: string;
+    model: string;
+    apiKey: string | null;
+    tone: string;
+    enableMemory: boolean;
+    systemPrompt: string | null;
+    knowledgeLinks: { fileId: string }[];
+    guardrailLinks: { guardrail: { name: string; description: string | null } }[];
+};
+
+const toneInstructions: Record<Tone, string> = {
+    professional: "Respond in a clear, concise, and professional manner.",
+    casual: "Respond in a relaxed and conversational tone.",
+    friendly: "Respond in a warm, friendly, and helpful tone.",
+    formal: "Respond in a formal and structured manner.",
+};
+
+/* Keep only well-formed recent turns from client-supplied history. */
+export function sanitizeHistory(history: unknown): ChatTurn[] {
+    if (!Array.isArray(history)) return [];
+    return history
+        .filter((t): t is ChatTurn =>
+            t && (t.role === "user" || t.role === "assistant") && typeof t.content === "string" && t.content.trim() !== "")
+        .slice(-MAX_HISTORY_TURNS)
+        .map(t => ({ role: t.role, content: t.content.slice(0, MAX_MESSAGE_LENGTH) }));
+}
+
+function textResponse(text: string, status = 200) {
+    return new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
 
 function estimateTokens(text: string) {
     return Math.ceil(text.length / 4);
 }
 
-export async function handleChat({ message, workspaceId, knowledgeIds, provider = "groq", model = "llama-3.1-8b-instant", apiKey = "cx3xxxx2342S4r", tone, enabledMemory, history = [] }: ChatHandlePropTypes) {
+export async function handleChat({ chatbot, message, history = [] }: { chatbot: ChatbotForChat; message: string; history?: ChatTurn[] }) {
 
-    if (!message) {
-        return new Response("Missing message", { status: 400 });
+    if (!message?.trim()) {
+        return textResponse("Message is required.", 400);
     }
 
-    if (!knowledgeIds || knowledgeIds.length === 0) {
-        return NextResponse.json({ message: "No knowledge base selected for this chatbot." }, { status: 400 });
+    if (message.length > MAX_MESSAGE_LENGTH) {
+        return textResponse(`Message is too long (max ${MAX_MESSAGE_LENGTH} characters).`, 400);
     }
 
-    const finalTone: Tone = ALLOWED_TONES.includes(tone as Tone)
-        ? (tone as Tone)
-        : "professional";
-
-    const finalEnabledMemory = Boolean(enabledMemory);
-
-    const toneInstructionMap: Record<Tone, string> = {
-        professional: "Respond in a clear, concise, and professional manner.",
-        casual: "Respond in a relaxed and conversational tone.",
-        friendly: "Respond in a warm, friendly, and helpful tone.",
-        formal: "Respond in a formal and structured manner."
-    };
-
-    const toneInstruction = toneInstructionMap[finalTone];
-
-    /*
-      VECTOR SEARCH
-    */
-    const queryVector = await embeddings.embedQuery(message);
-    const vectorString = `[${queryVector.join(",")}]`;
-
-    const ids = knowledgeIds.map((id) => `'${id}'`).join(",");
-
-    const chunks = await prisma.$queryRawUnsafe<any[]>(`
-        SELECT content, "fileId", embedding::vector <-> '${vectorString}'::vector < 0.8 AS distance
-        FROM "Chunk"
-        WHERE "workspaceId" = '${workspaceId}'
-        AND "fileId" IN (${ids})
-        ORDER BY distance
-        LIMIT 10
-    `);
-
-    if (!chunks || chunks.length === 0) {
-        return new Response(
-            "I can only answer questions related to the documents attached to this chatbot.",
-            { headers: { "Content-Type": "text/plain" } }
-        );
+    if (!SUPPORTED_PROVIDERS.includes(chatbot.provider)) {
+        return textResponse("This chatbot uses an unsupported AI provider.", 400);
     }
 
-    const context = chunks.map((c) => c.content).join("\n\n");
-
-    /*
-      Tone + Memory Instructions
-    */
-
-    const memoryInstruction = finalEnabledMemory
-        ? "Maintain conversational context if applicable."
-        : "Do not rely on past conversation.";
-
-    const systemPrompt = `
-        You are an AI assistant that answers ONLY using the provided knowledge base.
-
-        ${toneInstruction}
-        ${memoryInstruction}
-
-        Rules:
-        - Only answer using the context below.
-        - If the answer is explicitly present, return it.
-        - If it can be logically inferred, you may answer.
-        - If not found, say:
-        "I cannot answer this because it is outside the knowledge base."
-        - Do NOT hallucinate.
-
-        Knowledge Base Context:
-        ${context}
-    `;
-
-    const supportedProviders = ["chatgpt", "groq", "meta", "deepseek", "mistral", "gemini", "claude"];
-
-    if (!supportedProviders.includes(provider)) {
-        return new Response("Unsupported provider", { status: 400 });
+    let apiKey: string | null = null;
+    try {
+        apiKey = decryptSecret(chatbot.apiKey);
+    } catch (e) {
+        console.error("Failed to decrypt chatbot API key:", e);
     }
 
-    const completion = await generateAIResponse({
-        provider,
-        model,
-        apiKey,
-        systemPrompt,
-        message,
-        history: finalEnabledMemory ? history : []
-    });
+    if (!apiKey) {
+        return textResponse("This chatbot has no valid API key configured. Please update it in the chatbot settings.", 400);
+    }
 
-    const { stream: aiStream, append, getFullResponse } = completion;
+    const tone: Tone = ALLOWED_TONES.includes(chatbot.tone as Tone) ? (chatbot.tone as Tone) : "professional";
+    const knowledgeIds = chatbot.knowledgeLinks.map(k => k.fileId);
 
-    // console.log("=========================================>")
-    // console.log({ aiStream, append });
-    // console.log("=========================================>")
+    /* Retrieve context from the chatbot's knowledge files */
+    let context = "";
+
+    if (knowledgeIds.length > 0) {
+        try {
+            const queryVector = await embeddings.embedQuery(message);
+            const chunks = await searchChunks(chatbot.workspaceId, knowledgeIds, queryVector, 8);
+            context = chunks.map(c => c.content).join("\n\n---\n\n");
+        } catch (e) {
+            console.error("Knowledge retrieval failed:", e);
+        }
+    }
+
+    const guardrails = chatbot.guardrailLinks
+        .map(l => `- ${l.guardrail.name}${l.guardrail.description ? `: ${l.guardrail.description}` : ""}`)
+        .join("\n");
+
+    const systemPrompt = [
+        `You are "${chatbot.name}", acting as: ${chatbot.role || "Assistant"}.`,
+        chatbot.systemPrompt?.trim() || "You are a helpful AI assistant.",
+        toneInstructions[tone],
+        guardrails && `You must always follow these rules:\n${guardrails}`,
+        knowledgeIds.length > 0
+            ? [
+                "Answer using the knowledge base context below. If the answer is not in the context and cannot be reasonably inferred from it, say you don't have that information. Do not make things up.",
+                `Knowledge base context:\n${context || "(no relevant passages found)"}`,
+            ].join("\n\n")
+            : "",
+    ].filter(Boolean).join("\n\n");
+
+    const turns = chatbot.enableMemory ? history : [];
+
+    let tokens: AsyncIterable<string>;
+
+    try {
+        tokens = await generateAIResponse({
+            provider: chatbot.provider,
+            model: chatbot.model,
+            apiKey,
+            systemPrompt,
+            message,
+            history: turns,
+        });
+    } catch (error) {
+        console.error("AI provider error:", error);
+        const status = (error as { status?: number })?.status;
+        const reason = status === 401 || status === 403
+            ? "The AI provider rejected the API key. Please check the key in the chatbot settings."
+            : status === 404
+                ? "The selected AI model was not found for this provider."
+                : status === 429
+                    ? "The AI provider is rate limiting requests. Please try again shortly."
+                    : "The AI provider could not generate a response. Please try again.";
+        return textResponse(reason, 502);
+    }
 
     const encoder = new TextEncoder();
 
     const stream = new ReadableStream({
         async start(controller) {
-            for await (const chunk of aiStream as any) {
-                let token = "";
 
-                if (provider === "gemini") token = chunk.text();
-                else if (provider === "claude") token = chunk.delta?.text || "";
-                else token = chunk.choices?.[0]?.delta?.content || "";
+            let fullResponse = "";
 
-                if (token) {
-                    append(token);
+            try {
+                for await (const token of tokens) {
+                    fullResponse += token;
                     controller.enqueue(encoder.encode(token));
                 }
-
+            } catch (error) {
+                console.error("AI stream error:", error);
+                controller.enqueue(encoder.encode("\n\n_Sorry, the response was interrupted. Please try again._"));
             }
 
-            const fullResponse = getFullResponse();
-
-            const promptTokens = estimateTokens(message);
+            const promptTokens = estimateTokens(systemPrompt + message + turns.map(t => t.content).join(""));
             const completionTokens = estimateTokens(fullResponse);
-            const totalTokens = promptTokens + completionTokens;
 
-            controller.enqueue(
-                encoder.encode(
-                    `\n__META__${JSON.stringify({
-                        promptTokens,
-                        completionTokens,
-                        totalTokens
-                    })}`
-                )
-            );
+            controller.enqueue(encoder.encode(`\n__META__${JSON.stringify({
+                promptTokens,
+                completionTokens,
+                totalTokens: promptTokens + completionTokens,
+            })}`));
 
             controller.close();
+
         },
     });
 
-    return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
 }

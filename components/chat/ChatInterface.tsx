@@ -23,7 +23,7 @@ export function ChatInterface({ messages, chatbot, isLoading, selectedIds, onSen
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (input.trim() && !isLoading) {
-            onSendMessage(input.trim(), selectedIds, chatbot?.tone, chatbot?.enableMemory);
+            onSendMessage(input.trim());
             setInput('');
         }
     };

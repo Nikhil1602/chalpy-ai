@@ -1,323 +1,132 @@
 "use client";
 
-import { Chatbot, Message } from '@/types';
-import { useCallback, useState } from 'react';
+import { Message } from '@/types';
+import { useCallback, useRef, useState } from 'react';
 
-const initialChats: Message[] = [
-    {
-        id: `msg-${Date.now()}`,
-        role: 'assistant',
-        content: 'Hi there! 👋 How can I help you today?',
-        timestamp: new Date()
-    }
-]
+const META_MARKER = "\n__META__";
 
-const useChat = (chatbotId: string, workspaceId: string) => {
+type TokenUsage = { promptTokens: number; completionTokens: number; totalTokens: number };
 
-    const [messages, setMessages] = useState<Message[]>(structuredClone(initialChats));
+const greeting = (): Message => ({
+    id: `msg-greeting`,
+    role: 'assistant',
+    content: 'Hi there! 👋 How can I help you today?',
+    timestamp: new Date(),
+});
+
+let idCounter = 0;
+const nextId = () => `msg-${Date.now()}-${idCounter++}`;
+
+/*
+  mode "playground": signed-in owner → POST /api/chat (uses the saved bot config)
+  mode "public":     embedded widget  → POST /api/public/chat/:id
+*/
+const useChat = (chatbotId: string, mode: "playground" | "public" = "playground") => {
+
+    const [messages, setMessages] = useState<Message[]>(() => [greeting()]);
     const [isMsgLoading, setIsMsgLoading] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
-    const [tokens, setTokens] = useState<{
-        promptTokens: number;
-        completionTokens: number;
-        totalTokens: number;
-    } | null>(null);
+    const [tokens, setTokens] = useState<TokenUsage | null>(null);
 
-    const sendMessage = useCallback(async (content: string, selectedIds: string[], tone: Chatbot["tone"] = "professional", enabledMemory: boolean = true) => {
+    // Always read the latest messages without re-creating sendMessage.
+    const messagesRef = useRef(messages);
+    messagesRef.current = messages;
+    const inFlight = useRef(false);
 
-        const userMessage: Message = {
-            id: `msg-${Date.now()}`,
-            role: 'user',
-            content,
-            timestamp: new Date(),
-        };
+    const sendMessage = useCallback(async (content: string) => {
 
-        setMessages(prev => [...prev, userMessage]);
-        setIsMsgLoading(true);
-        setError(null);
+        const text = content.trim();
+        if (!text || inFlight.current) return;
+        inFlight.current = true;
 
-        try {
+        // History = previous real turns (skip the canned greeting).
+        const history = messagesRef.current
+            .filter(m => m.id !== 'msg-greeting' && m.content.trim())
+            .map(m => ({ role: m.role, content: m.content }));
 
-            const response = await fetch("/api/chat", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    message: content,
-                    chatbotId,
-                    workspaceId: workspaceId,
-                    knowledgeIds: [...selectedIds],
-                    tone: tone,
-                    enabledMemory: enabledMemory,
-                    history: messages,
-                })
-            });
-
-            if (!response.ok) {
-                const text = await response.text();
-                throw new Error(text || "Request failed");
-            }
-
-            if (!response.body) {
-                throw new Error("No response stream");
-            }
-
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-
-            const assistantId = `msg-${Date.now() + 1}`;
-
-            const assistantMessage: Message = {
-                id: assistantId,
-                role: "assistant",
-                content: "",
-                timestamp: new Date(),
-            }
-
-            // let created = false;
-
-            // while (true) {
-
-            //     const { done, value } = await reader.read();
-            //     if (done) break;
-
-            //     const chunk = decoder.decode(value || new Uint8Array());
-
-            //     if (!created) {
-            //         created = true;
-            //         setMessages(prev => [...prev, assistantMessage]);
-            //     }
-
-            //     assistantMessage.content += chunk;
-
-            //     setMessages(prev =>
-            //         prev.map(msg => msg.id === assistantId ? { ...msg, content: assistantMessage.content } : msg)
-            //     );
-            // }
-
-            let buffer = "";
-            let created = false;
-
-            while (true) {
-
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                const chunk = decoder.decode(value || new Uint8Array());
-                buffer += chunk;
-
-                if (!created) {
-                    created = true;
-                    setMessages(prev => [...prev, assistantMessage]);
-                }
-
-                // ✅ Check if META exists
-                if (buffer.includes("__META__")) {
-
-                    const [textPart, metaPart] = buffer.split("__META__");
-
-                    // Update message ONLY with text
-                    assistantMessage.content = textPart;
-
-                    setMessages(prev =>
-                        prev.map(msg =>
-                            msg.id === assistantId
-                                ? { ...msg, content: textPart }
-                                : msg
-                        )
-                    );
-
-                    try {
-                        const meta = JSON.parse(metaPart);
-                        setTokens(meta); // 🎯 store tokens
-                    } catch (e) {
-                        console.error("Failed to parse META:", e);
-                    }
-
-                    buffer = ""; // clear buffer
-                    continue;
-                }
-
-                // Normal streaming text
-                assistantMessage.content += chunk;
-
-                setMessages(prev =>
-                    prev.map(msg =>
-                        msg.id === assistantId
-                            ? { ...msg, content: assistantMessage.content }
-                            : msg
-                    )
-                );
-            }
-
-        } catch (err) {
-
-            console.log(err);
-            setMessages(prev => [
-                ...prev,
-                {
-                    id: `msg-${Date.now()}`,
-                    role: "assistant",
-                    content: "Sorry, something went wrong while generating the response.",
-                    timestamp: new Date()
-                }
-            ]);
-            setError('Failed to get response. Please try again.');
-
-        } finally {
-
-            setIsMsgLoading(false);
-
-        }
-
-    }, [chatbotId]);
-
-    const sendMessageEmbed = useCallback(async (content: string) => {
-
-        const userMessage: Message = {
-            id: `msg-${Date.now()}`,
-            role: 'user',
-            content,
-            timestamp: new Date(),
-        };
+        const userMessage: Message = { id: nextId(), role: 'user', content: text, timestamp: new Date() };
+        const assistantId = nextId();
 
         setMessages(prev => [...prev, userMessage]);
         setIsMsgLoading(true);
         setError(null);
 
+        const updateAssistant = (contentSoFar: string) => {
+            setMessages(prev => {
+                const exists = prev.some(m => m.id === assistantId);
+                if (!exists) return [...prev, { id: assistantId, role: 'assistant', content: contentSoFar, timestamp: new Date() }];
+                return prev.map(m => (m.id === assistantId ? { ...m, content: contentSoFar } : m));
+            });
+        };
+
         try {
 
-            const response = await fetch(`/api/public/chat/${chatbotId}`, {
+            const url = mode === "public" ? `/api/public/chat/${chatbotId}` : "/api/chat";
+
+            const response = await fetch(url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    message: content,
-                    chatbotId,
-                    workspaceId: workspaceId,
-                    history: messages,
-                })
+                body: JSON.stringify({ chatbotId, message: text, history }),
             });
 
-            if (!response.ok) {
-                const text = await response.text();
-                throw new Error(text || "Request failed");
-            }
-
-            if (!response.body) {
-                throw new Error("No response stream");
+            if (!response.ok || !response.body) {
+                let reason = "Sorry, something went wrong while generating the response.";
+                if (response.status === 429) reason = "You're sending messages too quickly. Please wait a moment and try again.";
+                else {
+                    const body = await response.text().catch(() => "");
+                    try { reason = JSON.parse(body).message ?? reason; } catch { if (body && body.length < 300) reason = body; }
+                }
+                throw new Error(reason);
             }
 
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
-
-            const assistantId = `msg-${Date.now() + 1}`;
-
-            const assistantMessage: Message = {
-                id: assistantId,
-                role: "assistant",
-                content: "",
-                timestamp: new Date(),
-            }
-
-            // let created = false;
-
-            // while (true) {
-
-            //     const { done, value } = await reader.read();
-            //     if (done) break;
-
-            //     const chunk = decoder.decode(value || new Uint8Array());
-
-            //     if (!created) {
-            //         created = true;
-            //         setMessages(prev => [...prev, assistantMessage]);
-            //     }
-
-            //     assistantMessage.content += chunk;
-
-            //     setMessages(prev =>
-            //         prev.map(msg => msg.id === assistantId ? { ...msg, content: assistantMessage.content } : msg)
-            //     );
-            // }
-
-            let created = false;
             let buffer = "";
 
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) break;
+                buffer += decoder.decode(value, { stream: true });
 
-                const chunk = decoder.decode(value || new Uint8Array());
-                buffer += chunk;
+                // Never show a partially received "__META__" marker.
+                const markerAt = buffer.indexOf(META_MARKER);
+                const visible = markerAt >= 0 ? buffer.slice(0, markerAt) : buffer;
+                if (visible) updateAssistant(visible);
+            }
 
-                if (!created) {
-                    created = true;
-                    setMessages(prev => [...prev, assistantMessage]);
-                }
+            buffer += decoder.decode();
 
-                // ✅ Check if META exists
-                if (buffer.includes("__META__")) {
+            const markerAt = buffer.indexOf(META_MARKER);
+            const finalText = markerAt >= 0 ? buffer.slice(0, markerAt) : buffer;
+            updateAssistant(finalText || "_No response._");
 
-                    const [textPart, metaPart] = buffer.split("__META__");
-
-                    // Update message ONLY with text
-                    assistantMessage.content = textPart;
-
-                    setMessages(prev =>
-                        prev.map(msg =>
-                            msg.id === assistantId
-                                ? { ...msg, content: textPart }
-                                : msg
-                        )
-                    );
-
-                    try {
-                        const meta = JSON.parse(metaPart);
-                        setTokens(meta); // 🎯 store tokens
-                    } catch (e) {
-                        console.error("Failed to parse META:", e);
-                    }
-
-                    buffer = ""; // clear buffer
-                    continue;
-                }
-
-                assistantMessage.content += chunk;
-
-                setMessages(prev =>
-                    prev.map(msg => msg.id === assistantId ? { ...msg, content: assistantMessage.content } : msg)
-                );
+            if (markerAt >= 0) {
+                try { setTokens(JSON.parse(buffer.slice(markerAt + META_MARKER.length))); } catch { /* ignore */ }
             }
 
         } catch (err) {
 
-            console.log(err);
-            setMessages(prev => [
-                ...prev,
-                {
-                    id: `msg-${Date.now()}`,
-                    role: "assistant",
-                    content: "Sorry, something went wrong while generating the response.",
-                    timestamp: new Date()
-                }
-            ]);
-            setError('Failed to get response. Please try again.');
+            console.error(err);
+            const reason = err instanceof Error ? err.message : "Sorry, something went wrong while generating the response.";
+            updateAssistant(reason);
+            setError(reason);
 
         } finally {
 
+            inFlight.current = false;
             setIsMsgLoading(false);
 
         }
 
-    }, [chatbotId]);
+    }, [chatbotId, mode]);
 
     const clearMessages = useCallback(() => {
-
-        setMessages([]);
+        setMessages([greeting()]);
+        setTokens(null);
         setError(null);
-
     }, []);
 
-    return { messages, isMsgLoading, tokens, error, sendMessage, sendMessageEmbed, clearMessages };
+    return { messages, isMsgLoading, tokens, error, sendMessage, sendMessageEmbed: sendMessage, clearMessages };
 
 }
 

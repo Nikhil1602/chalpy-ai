@@ -28,10 +28,23 @@ model User {
   resetToken             String?
   resetTokenExpiry       DateTime?
 
-  accounts Account[]
+  accounts   Account[]
+  workspaces Workspace[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
 }
 
 model Account {
@@ -89,6 +102,8 @@ model Guardrail {
 
   createdAt DateTime @default(now())
   chatbotLinks ChatbotGuardrail[]
+
+  @@index([workspaceId])
 }
 
 model Chunk {
@@ -101,7 +116,7 @@ model Chunk {
   workspaceId String
 
   fileId    String
-  file      KnowledgeFile @relation(fields: [fileId], references: [id])
+  file      KnowledgeFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
 
   metadata  Json?
 
@@ -135,7 +150,7 @@ model LauncherConfig {
   size            Int?     @default(56)
 
   configurationId String   @unique
-  configuration   Configuration @relation(fields: [configurationId], references: [id])
+  configuration   Configuration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 }
 
 model Configuration {
@@ -181,7 +196,7 @@ model Chatbot {
 
   provider      String
   model         String
-  apiKey        String?
+  apiKey        String? // AES-256-GCM encrypted (see lib/crypto.ts)
 
   configurationId String? @unique
   configuration   Configuration? @relation(fields: [configurationId], references: [id])
@@ -190,6 +205,8 @@ model Chatbot {
   guardrailLinks ChatbotGuardrail[]
 
   createdAt     DateTime @default(now())
+
+  @@index([workspaceId])
 }
 
 model ChatbotGuardrail {

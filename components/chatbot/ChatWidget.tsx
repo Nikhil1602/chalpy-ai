@@ -6,7 +6,7 @@ import { Send, Bot, X, MessageSquare, Sparkles, Headphones, HelpCircle } from "l
 import { LauncherIcon, ThemeConfig } from "@/types";
 import { useChat } from "@/hooks";
 import { MarkdownRenderer } from "./MarkdownRenderer";
-import axios from "axios";
+import { defaultLauncher, defaultTheme } from "@/lib/constants";
 
 const launcherIconMap: Record<LauncherIcon, React.ReactNode> = {
     message: <MessageSquare className="w-6 h-6" />,
@@ -16,24 +16,25 @@ const launcherIconMap: Record<LauncherIcon, React.ReactNode> = {
     help: <HelpCircle className="w-6 h-6" />,
 };
 
-export function ChatWidget({ chatbotId, workspaceId }: { chatbotId: string, workspaceId: string }) {
+export function ChatWidget({ chatbotId }: { chatbotId: string }) {
 
     const [isOpen, setIsOpen] = useState(false);
-    const { messages, isMsgLoading, sendMessageEmbed } = useChat(chatbotId, workspaceId);
+    const { messages, isMsgLoading, sendMessageEmbed } = useChat(chatbotId, "public");
     const [input, setInput] = useState("");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [chatbot, setChatbot] = useState<any>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // ✅ Fetch chatbot config (theme + tone + etc)
     useEffect(() => {
 
-        const loadBot = async () => {
-            const res = await axios.get(`/api/chatbots/${chatbotId}?workspaceId=${workspaceId}`);
-            const data = res.data;
-            setChatbot(data);
-        };
-
-        loadBot();
+        // Public, safe subset of the bot config (no keys, prompts or files).
+        let cancelled = false;
+        fetch(`/api/public/bot/${chatbotId}`)
+            .then(res => (res.ok ? res.json() : null))
+            .then(data => { if (!cancelled) setChatbot(data); })
+            .catch(err => console.error("Chat widget failed to load", err));
+        return () => { cancelled = true; };
 
     }, [chatbotId]);
 
@@ -47,7 +48,7 @@ export function ChatWidget({ chatbotId, workspaceId }: { chatbotId: string, work
 
     const submitChat = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!input.trim() && isMsgLoading) return;
+        if (!input.trim() || isMsgLoading) return;
         const msg = input;
         setInput("");
         await sendMessageEmbed(msg);
@@ -60,13 +61,10 @@ export function ChatWidget({ chatbotId, workspaceId }: { chatbotId: string, work
         }
     };
 
-    if (!chatbot) return null;
+    if (!chatbot?.configuration) return null;
 
-    const theme: ThemeConfig = chatbot.configuration;
-    const launcher: ThemeConfig["launcher"] = chatbot.configuration.launcher;
-    console.log(chatbot);
-
-    if (!theme) return null;
+    const theme: ThemeConfig = { ...defaultTheme, ...chatbot.configuration };
+    const launcher: ThemeConfig["launcher"] = { ...defaultLauncher, ...(chatbot.configuration.launcher ?? {}) };
 
     const renderLauncherContent = () => {
         if (launcher.logoUrl) {

@@ -1,193 +1,112 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { requireWorkspace } from "@/lib/session";
+import { encryptSecret } from "@/lib/crypto";
+import { chatbotInclude, pickConfiguration, pickLauncher, toClientChatbot, TONES } from "@/lib/chatbots";
+import { SUPPORTED_PROVIDERS } from "@/lib/ai-router";
 
+/* CREATE CHATBOT */
 export async function POST(req: Request) {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
+    const { workspaceId } = auth;
 
     try {
 
         const body = await req.json();
+        const { name, description, role, systemPrompt, tone, enableMemory, provider, model, apiKey, knowledgeIds = [], guardrailIds = [], configuration } = body;
 
-        const { name, description, role, systemPrompt, tone, enableMemory, workspaceId, provider, model, apiKey, knowledgeIds, guardrailIds, configuration } = body;
-
-        if (!name || !workspaceId) {
-            return new Response("Missing required fields", { status: 400 });
+        if (!name?.trim()) {
+            return NextResponse.json({ error: "Name is required" }, { status: 400 });
         }
 
-        const validFiles = await prisma.knowledgeFile.findMany({
-            where: {
-                id: { in: knowledgeIds },
-                workspaceId: workspaceId
-            },
-            select: { id: true }
-        });
+        if (!SUPPORTED_PROVIDERS.includes(provider) || !model) {
+            return NextResponse.json({ error: "Please select a supported AI provider and model" }, { status: 400 });
+        }
 
-        const validIds = validFiles.map(f => f.id);
+        if (!apiKey?.trim()) {
+            return NextResponse.json({ error: "API key is required" }, { status: 400 });
+        }
 
-        const validGuardrails = await prisma.guardrail.findMany({
-            where: {
-                id: { in: guardrailIds }
-            },
-            select: { id: true }
-        });
+        const [validFiles, validGuardrails] = await Promise.all([
+            prisma.knowledgeFile.findMany({ where: { id: { in: knowledgeIds }, workspaceId }, select: { id: true } }),
+            prisma.guardrail.findMany({ where: { id: { in: guardrailIds }, workspaceId }, select: { id: true } }),
+        ]);
 
-        const validGuardrailIds = validGuardrails.map(g => g.id);
-
-        const config = await prisma.configuration.create({
-            data: {
-                status: configuration?.status ?? "draft",
-                backgroundColor: configuration?.backgroundColor,
-                gradient: configuration?.gradient,
-                gradientFrom: configuration?.gradientFrom,
-                gradientTo: configuration?.gradientTo,
-                textColor: configuration?.textColor,
-                borderRadius: configuration?.borderRadius,
-                fontFamily: configuration?.fontFamily,
-                logoUrl: configuration?.logoUrl,
-                position: configuration?.position,
-                accentColor: configuration?.accentColor,
-                headerColor: configuration?.headerColor,
-
-                launcher: configuration?.launcher ? {
-                    create: {
-                        backgroundColor: configuration.launcher?.backgroundColor,
-                        borderRadius: configuration.launcher?.borderRadius,
-                        padding: configuration.launcher?.padding,
-                        icon: configuration.launcher?.icon,
-                        logoUrl: configuration.launcher?.logoUrl,
-                        size: configuration.launcher?.size,
-                    }
-                } : undefined
-            }
-        });
+        const launcher = pickLauncher(configuration?.launcher);
 
         const chatbot = await prisma.chatbot.create({
             data: {
-                name,
-                description,
-                role,
+                name: String(name).trim().slice(0, 100),
+                description: description ?? "",
+                role: role || "Assistant",
                 systemPrompt,
-                tone,
-                enableMemory,
+                tone: TONES.includes(tone) ? tone : "professional",
+                enableMemory: Boolean(enableMemory),
                 workspaceId,
                 provider,
                 model,
-                apiKey,
+                apiKey: encryptSecret(apiKey.trim()),
 
-                configurationId: config.id,
-
-                knowledgeLinks: validIds.length
-                    ? {
-                        create: validIds.map(id => ({
-                            fileId: id
-                        }))
-                    }
-                    : undefined,
-
-                guardrailLinks: validGuardrailIds.length
-                    ? {
-                        create: validGuardrailIds.map(id => ({
-                            guardrailId: id
-                        }))
-                    } : undefined
-            },
-            include: {
                 configuration: {
-                    include: {
-                        launcher: true
-                    }
-                }
+                    create: {
+                        ...pickConfiguration(configuration),
+                        launcher: launcher ? { create: launcher } : undefined,
+                    },
+                },
+
+                knowledgeLinks: { create: validFiles.map(f => ({ fileId: f.id })) },
+                guardrailLinks: { create: validGuardrails.map(g => ({ guardrailId: g.id })) },
             },
+            include: chatbotInclude,
         });
 
-        return Response.json(chatbot);
+        return NextResponse.json(toClientChatbot(chatbot));
 
     } catch (error) {
 
         console.error("Create chatbot error:", error);
-        return new Response("Failed to create chatbot", { status: 500 });
+        return NextResponse.json({ error: "Failed to create chatbot" }, { status: 500 });
 
     }
 
 }
 
-/* GET CHATBOT BY WORKSPACEID */
-export async function GET(req: Request) {
+/* LIST CHATBOTS IN THE CURRENT WORKSPACE */
+export async function GET() {
+
+    const auth = await requireWorkspace();
+    if (!auth.ok) return auth.response;
+    const { workspaceId } = auth;
 
     try {
 
-        const { searchParams } = new URL(req.url);
-        const workspaceId = searchParams.get("workspaceId");
+        const [chatbots, allKnowledge, allGuardrails] = await Promise.all([
+            prisma.chatbot.findMany({ where: { workspaceId }, include: chatbotInclude, orderBy: { createdAt: "desc" } }),
+            prisma.knowledgeFile.findMany({ where: { workspaceId } }),
+            prisma.guardrail.findMany({ where: { workspaceId }, orderBy: { createdAt: "desc" } }),
+        ]);
 
-        if (!workspaceId) {
-            return new Response("Missing required params", { status: 400 });
-        }
+        const result = chatbots.map(({ guardrailLinks, knowledgeLinks, ...rest }) => {
 
-        const chatbots = await prisma.chatbot.findMany({
-            where: { workspaceId: workspaceId },
-            include: {
-                configuration: {
-                    include: {
-                        launcher: true
-                    }
-                },
-                knowledgeLinks: true,
-                guardrailLinks: {
-                    include: {
-                        guardrail: true
-                    }
-                }
-            }
-        });
+            const enabledGuardrails = new Set(guardrailLinks.map(g => g.guardrailId));
+            const enabledKnowledge = new Set(knowledgeLinks.map(k => k.fileId));
 
-        const allKnowledge = await prisma.knowledgeFile.findMany({
-            where: { workspaceId }
-        });
-
-        const allGuardrails = await prisma.guardrail.findMany({
-            where: { workspaceId: workspaceId },
-            orderBy: {
-                createdAt: "desc"
-            }
-        });
-
-        const modifiedChatbots = chatbots.map(({ guardrailLinks, knowledgeLinks, ...rest }) => {
-
-            const enabledIds = new Set(
-                guardrailLinks.map(g => g.guardrailId)
-            );
-
-            const enabledKnowledgeIds = new Set(
-                knowledgeLinks.map(k => k.fileId)
-            );
-
-            const guardrails = allGuardrails.map(g => ({
-                ...g,
-                enabled: enabledIds.has(g.id)
-            }));
-
-            const knowledge = allKnowledge.map(k => ({
-                ...k,
-                enabled: enabledKnowledgeIds.has(k.id)
-            }));
-
-            return {
+            return toClientChatbot({
                 ...rest,
-                guardrails,
-                knowledge
-            };
+                guardrails: allGuardrails.map(g => ({ ...g, enabled: enabledGuardrails.has(g.id) })),
+                knowledge: allKnowledge.map(k => ({ ...k, enabled: enabledKnowledge.has(k.id) })),
+            });
 
         });
 
-        if (!chatbots) {
-            return new NextResponse("Chatbot not found", { status: 404 });
-        }
-
-        return NextResponse.json(modifiedChatbots);
+        return NextResponse.json(result);
 
     } catch (error) {
 
-        console.error("Fetch chatbot error:", error);
-        return new NextResponse("Failed to fetch chatbot", { status: 500 });
+        console.error("Fetch chatbots error:", error);
+        return NextResponse.json({ error: "Failed to fetch chatbots" }, { status: 500 });
 
     }
 

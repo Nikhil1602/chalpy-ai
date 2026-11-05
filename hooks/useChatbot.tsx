@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback } from 'react';
-import { Chatbot, ThemeConfig, UseChatbotOptions } from '@/types';
+import { useState, useEffect, useCallback } from 'react';
+import { Chatbot, ThemeConfig } from '@/types';
 import { defaultGuardrails, defaultTheme } from '@/lib/constants';
 import useToast from './useToast';
 import axios from 'axios';
@@ -18,8 +18,21 @@ const formSchema: Partial<Chatbot> = {
     knowledge: [],
     configuration: defaultTheme,
     provider: "groq",
-    model: "llama-3.1-8b-instant",
-    apiKey: process.env.GROQ_API_KEY as string,
+    model: "openai/gpt-oss-20b",
+    apiKey: "",
+    hasApiKey: false,
+    apiKeyPreview: null,
+}
+
+/* Pull the server's error message out of an axios error. */
+export function apiError(err: unknown, fallback: string): string {
+    if (axios.isAxiosError(err)) {
+        const data = err.response?.data;
+        if (typeof data === "string" && data) return data;
+        if (data?.error && typeof data.error === "string" && !/^[A-Z_]+$/.test(data.error)) return data.error;
+        if (data?.message) return data.message;
+    }
+    return fallback;
 }
 
 export default function useChatbot(workspaceId: string = "") {
@@ -29,152 +42,105 @@ export default function useChatbot(workspaceId: string = "") {
     const [formData, setFormData] = useState<Partial<Chatbot>>(structuredClone(formSchema));
     const { showToast } = useToast();
 
-    const getAllChatbots = async () => {
+    const getAllChatbots = useCallback(async () => {
 
         try {
-
             setChatbotsLoading(true);
-            const resp = await axios.get(`/api/chatbots?workspaceId=${workspaceId}`);
-            const result = resp.data;
-
-            setChatbots(result);
-
+            const resp = await axios.get<Chatbot[]>(`/api/chatbots`);
+            setChatbots(resp.data);
         } catch (err) {
-
-            console.error("Enable to fetch all chatbots: ", err);
-
+            console.error("Unable to fetch chatbots: ", err);
+            showToast(apiError(err, "Unable to load chatbots"), "error");
         } finally {
-
             setChatbotsLoading(false);
-
         }
 
-    }
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const addChatbot = async (chatbot: Chatbot) => {
+    useEffect(() => {
+        if (workspaceId) getAllChatbots();
+    }, [workspaceId, getAllChatbots]);
+
+    const addChatbot = async (chatbot: Partial<Chatbot>): Promise<Chatbot | null> => {
 
         try {
-
             setChatbotsLoading(true);
-
-            const resp = await axios.post(`/api/chatbots?workspaceId=${workspaceId}`, chatbot);
-            const result = resp.data;
-
-            if (result) {
-                setChatbots(prev => [...prev, chatbot]);
-            }
-
-            return result;
-
+            const resp = await axios.post<Chatbot>(`/api/chatbots`, chatbot);
+            setChatbots(prev => [resp.data, ...prev]);
+            return resp.data;
         } catch (err) {
-
-            console.error("Enable to fetch all chatbots: ", err);
-
+            console.error("Unable to create chatbot: ", err);
+            showToast(apiError(err, "Unable to create chatbot"), "error");
+            return null;
         } finally {
-
-            await getAllChatbots();
             setChatbotsLoading(false);
-
         }
-
-        return null;
 
     };
 
-    const updateChatbot = async (id: string, updates: Partial<Chatbot>, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string>) => {
+    const updateChatbot = async (id: string, updates: Partial<Chatbot>, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string>): Promise<Chatbot | null> => {
 
         try {
-
             setChatbotsLoading(true);
-            let updatedChatbot = chatbots.filter(x => x.id === id).map(bot => ({ ...bot, ...updates, updatedAt: new Date() }))[0];
-            updatedChatbot = {
-                ...updatedChatbot,
+            const payload = {
+                ...updates,
                 guardrailIds: selectedGuardrailIds || [],
-                knowledgeIds: Array.from(selectedKnowledgeIds)
-            }
-
-            const resp = await axios.put(`/api/chatbots/${id}?workspaceId=${workspaceId}`, updatedChatbot);
-            const result = resp.data;
-
-            return result;
-
+                knowledgeIds: Array.from(selectedKnowledgeIds),
+            };
+            const resp = await axios.put<Chatbot>(`/api/chatbots/${id}`, payload);
+            setChatbots(prev => prev.map(bot => (bot.id === id ? { ...bot, ...resp.data } : bot)));
+            return resp.data;
         } catch (err) {
-
-            console.error("Enable to fetch all chatbots: ", err);
-
+            console.error("Unable to update chatbot: ", err);
+            showToast(apiError(err, "Unable to save changes"), "error");
+            return null;
         } finally {
-
-            await getAllChatbots();
-
             setChatbotsLoading(false);
-
         }
-        // setChatbots(prev => prev.map(bot => (bot.id === id ? { ...bot, ...updates, updatedAt: new Date() } : bot)));
+
     };
 
     const deleteChatbot = async (id: string) => {
 
         try {
-
             setChatbotsLoading(true);
-
-            const resp = await axios.delete(`/api/chatbots/${id}?workspaceId=${workspaceId}`);
-            const result = resp.data;
-
-            if (result.id) {
-                setChatbots(prev => prev.filter(bot => bot.id !== result.id));
-            }
-
+            await axios.delete(`/api/chatbots/${id}`);
+            setChatbots(prev => prev.filter(bot => bot.id !== id));
+            showToast("Chatbot deleted", "success");
         } catch (err) {
-
-            console.error("Enable to fetch all chatbots: ", err);
-
+            console.error("Unable to delete chatbot: ", err);
+            showToast(apiError(err, "Unable to delete chatbot"), "error");
         } finally {
-
-            await getAllChatbots();
             setChatbotsLoading(false);
-
         }
 
-        // setChatbots(prev => prev.filter(bot => bot.id !== id));
     };
 
-    const getChatbot = (id: string) => {
+    const getChatbot = (id: string) => chatbots.find(bot => bot.id === id);
 
-        const existingBot = chatbots.find(bot => bot.id === id);
-        return existingBot;
-
-    };
-
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const fetchBot = async (id: string, cb: (data: any) => void) => {
 
         try {
-
             setChatbotsLoading(true);
-            const res = await axios.get(`/api/chatbots/${id}?workspaceId=${workspaceId}`);
+            const res = await axios.get(`/api/chatbots/${id}`);
             const data = res.data;
-
-            setFormData({ ...data, guardrails: data.guardrailLinks || [], knowledge: data.knowledgeLinks || [] })
+            setFormData({ ...data, apiKey: "", guardrails: data.guardrailLinks || [], knowledge: data.knowledgeLinks || [] });
             cb(data);
-
         } catch (e) {
-
-            console.log(e);
-            showToast("Failed in fetching chatbot", "error");
-
+            console.error(e);
+            showToast(apiError(e, "Failed to load chatbot"), "error");
         } finally {
-
             setChatbotsLoading(false);
-
         }
 
     }
 
     const handleSaveAdd = async ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string> }) => {
 
-        if (!formData.name) { showToast('Please provide a name', 'error'); return; }
+        if (!formData.name?.trim()) { showToast('Please provide a name', 'error'); return null; }
 
-        const newBot: any = {
+        const created = await addChatbot({
             name: formData.name,
             description: formData.description || '',
             role: formData.role || 'Assistant',
@@ -182,26 +148,29 @@ export default function useChatbot(workspaceId: string = "") {
             tone: formData.tone || 'professional',
             enableMemory: formData.enableMemory ?? true,
             guardrailIds: selectedGuardrailIds || [],
-            workspaceId: 'workspace-1',
             configuration: formData.configuration as ThemeConfig,
             provider: formData.provider,
             model: formData.model,
             apiKey: formData.apiKey,
-            knowledgeIds: Array.from(selectedKnowledgeIds)
-        };
+            knowledgeIds: Array.from(selectedKnowledgeIds),
+        });
 
-        addChatbot(newBot);
-        showToast('Chatbot created successfully!', 'success');
-
-        await getAllChatbots();
+        if (created) showToast('Chatbot created successfully!', 'success');
+        return created;
 
     };
 
     const handleSaveUpdate = async ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string> }) => {
 
-        updateChatbot(id as string ?? null, formData, selectedGuardrailIds, selectedKnowledgeIds);
-        showToast('Changes saved successfully!', 'success');
-        await getAllChatbots();
+        const { name, description, role, systemPrompt, tone, enableMemory, configuration, provider, model, apiKey } = formData;
+
+        const updated = await updateChatbot(id, { name, description, role, systemPrompt, tone, enableMemory, configuration, provider, model, apiKey }, selectedGuardrailIds, selectedKnowledgeIds);
+
+        if (updated) {
+            showToast('Changes saved successfully!', 'success');
+            setFormData(prev => ({ ...prev, apiKey: "", hasApiKey: updated.hasApiKey, apiKeyPreview: updated.apiKeyPreview }));
+        }
+        return updated;
 
     }
 

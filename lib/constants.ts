@@ -8,7 +8,25 @@ import groqImg from "@/public/grok-icon.png";
 import metaImg from "@/public/meta-ai-icon.png";
 import mistralImg from "@/public/mistral-ai-icon.png"
 
-export const htmlTemplate = (templateDetails: { title: string, description: string, link: string, name: string, linkText: string }) => `
+export function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export const htmlTemplate = (details: { title: string, description: string, link: string, name: string, linkText: string, expiry?: string }) => {
+  const templateDetails = {
+    title: escapeHtml(details.title),
+    description: escapeHtml(details.description),
+    link: escapeHtml(details.link),
+    name: escapeHtml(details.name || "there"),
+    linkText: escapeHtml(details.linkText),
+    expiry: escapeHtml(details.expiry ?? "1 hour"),
+  };
+  return `
 <!DOCTYPE html>
 <html>
   <body style="margin:0;padding:20px;background-color:#f9fafb;font-family:Arial,Helvetica,sans-serif;">
@@ -45,7 +63,7 @@ export const htmlTemplate = (templateDetails: { title: string, description: stri
           </div>
 
           <p style="width:100%;display:flex;text-align:center;justify-content:center;align-items:center;font-size:13px;color:#6b7280;line-height:20px;">
-            This link will expire in 48 hours.
+            This link will expire in ${templateDetails.expiry}.
           </p>
         </td>
       </tr>
@@ -81,6 +99,7 @@ export const htmlTemplate = (templateDetails: { title: string, description: stri
   </body>
 </html>
 `;
+};
 
 export const defaultLauncher: LauncherConfig = {
   backgroundColor: '#667eea',
@@ -109,8 +128,8 @@ export const defaultTheme: ThemeConfig = {
 
 export const defaultAIModel: AIModelConfig = {
   provider: 'groq',
-  model: 'llama-3.1-8b-instant',
-  apiKey: process.env.GROQ_API_KEY || 'cx3xxxx2342S4r',
+  model: 'openai/gpt-oss-20b',
+  apiKey: '',
 };
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -141,50 +160,64 @@ export const defaultGuardrails: GuardrailRule[] = [
 
 export const aiPlatforms: AIPlatform[] = [
   {
+    id: 'groq',
+    name: 'Groq',
+    provider: 'Groq',
+    description: 'Free tier · no credit card',
+    iconSrc: groqImg,
+    models: [
+      { value: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B' },
+      { value: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B' },
+      { value: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B' },
+    ],
+  },
+  {
     id: 'chatgpt',
     name: 'ChatGPT',
     provider: 'OpenAI',
-    description: 'GPT-4o, GPT-4.1',
+    description: 'GPT-5.5, GPT-5.4 Mini',
     iconSrc: chatgptImg,
     models: [
-      { value: 'gpt-4o', label: 'GPT 4o' },
-      { value: 'gpt-4o-mini', label: 'GPT 4o Mini' },
-      { value: 'gpt-4.1-mini', label: 'GPT 4.1 Mini' }
+      { value: 'gpt-5.4-mini', label: 'GPT-5.4 Mini' },
+      { value: 'gpt-5.4-nano', label: 'GPT-5.4 Nano' },
+      { value: 'gpt-5.5', label: 'GPT-5.5' },
+      { value: 'gpt-4.1-mini', label: 'GPT-4.1 Mini' },
+      { value: 'gpt-4o-mini', label: 'GPT-4o Mini' },
     ],
   },
   {
     id: 'gemini',
     name: 'Gemini',
     provider: 'Google',
-    description: 'Gemini 1.5',
+    description: 'Gemini 2.5',
     iconSrc: geminiImg,
     models: [
-      { value: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro' },
-      { value: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash' },
-      { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
+      { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+      { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite' },
+      { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
     ],
   },
   {
     id: 'claude',
     name: 'Claude',
     provider: 'Anthropic',
-    description: 'Claude 3.5',
+    description: 'Claude Haiku, Sonnet, Opus',
     iconSrc: claudeImg,
     models: [
-      { value: 'claude-3-haiku', label: 'Claude 3 Haiku' },
-      { value: 'claude-3-sonnet', label: 'Claude 3 Sonnet' },
-      { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet' },
+      { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+      { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+      { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
     ],
   },
   {
     id: 'meta',
     name: 'Llama',
     provider: 'Meta',
-    description: 'Llama 3',
+    description: 'Llama via OpenRouter',
     iconSrc: metaImg,
     models: [
-      { value: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B instruct' },
-      { value: 'meta-llama/llama-3.1-70b-instruct', label: 'Llama 3.1 70B instruct' },
+      { value: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct' },
+      { value: 'meta-llama/llama-3.1-8b-instruct', label: 'Llama 3.1 8B Instruct' },
     ],
   },
   {
@@ -195,19 +228,7 @@ export const aiPlatforms: AIPlatform[] = [
     iconSrc: deepseekImg,
     models: [
       { value: 'deepseek-chat', label: 'DeepSeek Chat' },
-      { value: 'deepseek-coder', label: 'DeepSeek Coder' },
-    ],
-  },
-  {
-    id: 'groq',
-    name: 'Groq',
-    provider: 'X AI',
-    description: 'Groq 1.5',
-    iconSrc: groqImg,
-    models: [
-      { value: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B instant' },
-      { value: 'llama-3.1-70b-versatile', label: 'Llama 3.1 70B versatile' },
-      { value: 'mixtral-8x7b-32768', label: 'Mixtral 8X7B-32768' },
+      { value: 'deepseek-reasoner', label: 'DeepSeek Reasoner' },
     ],
   },
   {
@@ -217,9 +238,9 @@ export const aiPlatforms: AIPlatform[] = [
     description: 'Mistral Large',
     iconSrc: mistralImg,
     models: [
-      { value: 'mistral-small', label: 'Mistral Small' },
-      { value: 'mistral-medium', label: 'Mistral Medium' },
-      { value: 'mistral-large', label: 'Mistral Large' },
+      { value: 'mistral-small-latest', label: 'Mistral Small' },
+      { value: 'mistral-medium-latest', label: 'Mistral Medium' },
+      { value: 'mistral-large-latest', label: 'Mistral Large' },
     ],
   }
 ];
@@ -444,9 +465,14 @@ export const menuItems = [
   { id: 'menu-item-5', title: "Settings", href: "/settings", icon: Settings },
 ];
 
-export function isValidColor(color: string | null) {
+/* Server-safe colour check (hex, rgb/rgba, hsl/hsla, a few keywords). Rejects url(), expressions, etc. */
+export function isValidColor(color: string | null | undefined): color is string {
 
-  return color ? CSS.supports("color", color) : false;
+  if (!color) return false;
+  const c = color.trim();
+  return /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c)
+    || /^(rgb|hsl)a?\(\s*[\d.%\s,/+-]+\)$/i.test(c)
+    || /^(transparent|white|black|currentcolor)$/i.test(c);
 
 }
 

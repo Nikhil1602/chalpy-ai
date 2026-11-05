@@ -19,9 +19,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Playground() {
 
     const { id } = useParams();
-    const { fetchBot, getSelectiveFiles, currentWorkspace } = useWorkspace();
+    const { fetchBot, getSelectiveFiles } = useWorkspace();
     const [chatbot, setChatbot] = useState<Chatbot | null>(null);
-    const { messages, isMsgLoading, sendMessage, tokens, clearMessages } = useChat(id as string ?? "", currentWorkspace?.id as string ?? "");
+    const { messages, isMsgLoading, sendMessage, tokens, clearMessages } = useChat(id as string, "playground");
     const router = useRouter();
 
     const [showDevMode, setShowDevMode] = useState(false);

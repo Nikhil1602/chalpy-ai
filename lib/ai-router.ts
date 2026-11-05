@@ -3,138 +3,123 @@ import Groq from "groq-sdk"
 import Anthropic from "@anthropic-ai/sdk"
 import { GoogleGenerativeAI } from "@google/generative-ai"
 
-export async function generateAIResponse({ provider, model, apiKey, systemPrompt, message, history = [] }: any) {
+export const SUPPORTED_PROVIDERS = ["chatgpt", "groq", "meta", "deepseek", "mistral", "gemini", "claude"];
 
-    let fullResponse = "";
+export type ChatTurn = { role: "user" | "assistant"; content: string };
 
-    const wrapStream = async (stream: any) => {
-        return {
-            stream,
-            getFullResponse: () => fullResponse,
-            append: (text: string) => {
-                fullResponse += text;
-            }
-        }
-    }
+type GenerateArgs = {
+    provider: string;
+    model: string;
+    apiKey: string;
+    systemPrompt: string;
+    message: string;
+    history?: ChatTurn[];
+};
 
-    if (provider === "chatgpt") {
+/* OpenAI-compatible providers differ only by base URL. */
+const OPENAI_COMPATIBLE: Record<string, string | undefined> = {
+    chatgpt: undefined,
+    meta: "https://openrouter.ai/api/v1",
+    deepseek: "https://api.deepseek.com",
+    mistral: "https://api.mistral.ai/v1",
+};
 
-        const openai = new OpenAI({ apiKey })
+/* Claude and Gemini require the conversation to start with a user turn. */
+function startWithUser(history: ChatTurn[]) {
+    const first = history.findIndex(t => t.role === "user");
+    return first === -1 ? [] : history.slice(first);
+}
 
-        const stream = await openai.chat.completions.create({
+/*
+  Returns an async iterable of text tokens, whatever the provider.
+  Throws (before streaming starts) on auth/model errors so callers can report them.
+*/
+export async function generateAIResponse({ provider, model, apiKey, systemPrompt, message, history = [] }: GenerateArgs): Promise<AsyncIterable<string>> {
+
+    const messages = [
+        ...history.map(t => ({ role: t.role, content: t.content })),
+        { role: "user" as const, content: message },
+    ];
+
+    if (provider in OPENAI_COMPATIBLE) {
+
+        const client = new OpenAI({ apiKey, baseURL: OPENAI_COMPATIBLE[provider] });
+        const stream = await client.chat.completions.create({
             model,
             stream: true,
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: message }
-            ]
+            messages: [{ role: "system", content: systemPrompt }, ...messages],
         });
 
-        return wrapStream(stream);
+        return (async function* () {
+            for await (const chunk of stream) {
+                const token = chunk.choices?.[0]?.delta?.content;
+                if (token) yield token;
+            }
+        })();
 
     }
 
     if (provider === "groq") {
 
-        const groq = new Groq({ apiKey })
-
+        const groq = new Groq({ apiKey });
         const stream = await groq.chat.completions.create({
             model,
             stream: true,
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: message }
-            ],
+            messages: [{ role: "system", content: systemPrompt }, ...messages],
         });
 
-        return wrapStream(stream);
-
-    }
-
-    if (provider === "meta") {
-
-        const meta = new OpenAI({
-            apiKey,
-            baseURL: "https://openrouter.ai/api/v1"
-        });
-
-        const stream = await meta.chat.completions.create({
-            model,
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: message }
-            ],
-            stream: true
-        });
-
-        return wrapStream(stream);
-
-    }
-
-    if (provider === "deepseek") {
-
-        const deepseek = new OpenAI({
-            apiKey,
-            baseURL: "https://api.deepseek.com"
-        });
-
-        const stream = await deepseek.chat.completions.create({
-            model,
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: message }
-            ],
-            stream: true
-        });
-
-        return wrapStream(stream);
-
-    }
-
-    if (provider === "mistral") {
-
-        const mistral = new OpenAI({
-            apiKey,
-            baseURL: "https://api.mistral.ai/v1"
-        });
-
-        const stream = await mistral.chat.completions.create({
-            model,
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: message }
-            ],
-            stream: true
-        });
-
-        return wrapStream(stream);
+        return (async function* () {
+            for await (const chunk of stream) {
+                const token = chunk.choices?.[0]?.delta?.content;
+                if (token) yield token;
+            }
+        })();
 
     }
 
     if (provider === "gemini") {
 
         const genAI = new GoogleGenerativeAI(apiKey);
+        const geminiModel = genAI.getGenerativeModel({ model, systemInstruction: systemPrompt });
 
-        const geminiModel = genAI.getGenerativeModel({ model });
+        const chat = geminiModel.startChat({
+            history: startWithUser(history).map(t => ({
+                role: t.role === "assistant" ? "model" : "user",
+                parts: [{ text: t.content }],
+            })),
+        });
 
-        const stream = await geminiModel.generateContentStream(`${systemPrompt}\n\nUser: ${message}`);
+        const result = await chat.sendMessageStream(message);
 
-        return wrapStream(stream);
+        return (async function* () {
+            for await (const chunk of result.stream) {
+                const token = chunk.text();
+                if (token) yield token;
+            }
+        })();
 
     }
 
     if (provider === "claude") {
 
         const anthropic = new Anthropic({ apiKey });
-
-        const stream = await anthropic.messages.stream({
+        const stream = anthropic.messages.stream({
             model,
             system: systemPrompt,
             max_tokens: 1024,
-            messages: [{ role: "user", content: message }]
+            messages: [...startWithUser(history), { role: "user", content: message }],
         });
 
-        return wrapStream(stream);
+        // Surface auth/model errors before we start streaming to the client.
+        await stream.withResponse();
+
+        return (async function* () {
+            for await (const event of stream) {
+                if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+                    yield event.delta.text;
+                }
+            }
+        })();
 
     }
 

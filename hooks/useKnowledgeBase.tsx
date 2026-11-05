@@ -22,7 +22,7 @@ const useKnowledgeBase = (workspaceId: string = "") => {
         try {
 
             setShowLoader(true);
-            const resp = await axios.get(`/api/knowledge/files?workspaceId=${workspaceId}`);
+            const resp = await axios.get(`/api/knowledge/files`);
 
             if (!resp.data.success) return;
 
@@ -46,7 +46,7 @@ const useKnowledgeBase = (workspaceId: string = "") => {
 
             setShowLoader(true);
             const reqBody = { knowledgeIds: ids }
-            const resp = await axios.post(`/api/knowledge/files?workspaceId=${workspaceId}`, reqBody);
+            const resp = await axios.post(`/api/knowledge/files`, reqBody);
 
             if (!resp.data.success) return [];
 
@@ -68,8 +68,8 @@ const useKnowledgeBase = (workspaceId: string = "") => {
     };
 
     useEffect(() => {
-        workspaceId !== "" && loadFiles();
-    }, []);
+        if (workspaceId) loadFiles();
+    }, [workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const uploadFiles = async (fileList: FileList) => {
 
@@ -80,8 +80,6 @@ const useKnowledgeBase = (workspaceId: string = "") => {
             Array.from(fileList).forEach((file) => {
                 formData.append("files", file);
             });
-
-            formData.append("workspaceId", workspaceId);
 
             setShowLoader(true);
 
