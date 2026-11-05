@@ -1,12 +1,46 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Send, Bot, X, MessageSquare, Sparkles, Headphones, HelpCircle } from "lucide-react";
-import { LauncherIcon, ThemeConfig } from "@/types";
+import { Send, Bot, X, MessageSquare, Sparkles, Headphones, HelpCircle, WifiOff } from "lucide-react";
+import { ChatbotPosition, LauncherIcon } from "@/types";
 import { useChat } from "@/hooks";
 import { MarkdownRenderer } from "./MarkdownRenderer";
-import { defaultLauncher, defaultTheme } from "@/lib/constants";
+import { defaultLauncher, defaultTheme, fonts, isValidColor } from "@/lib/constants";
+
+/* ---------- theme helpers (all values come from the DB, so validate before use) ---------- */
+
+type PublicBot = {
+    id: string;
+    name: string;
+    configuration: Record<string, unknown> & { launcher?: Record<string, unknown> | null } | null;
+};
+
+const color = (value: unknown, fallback: string) => (typeof value === "string" && isValidColor(value) ? value : fallback);
+
+const num = (value: unknown, fallback: number, min: number, max: number) =>
+    typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+
+function gradientOrNull(value: unknown): string | null {
+    if (typeof value !== "string" || value === "none") return null;
+    // Only plain linear gradients of colours/percentages: no url(), no expressions.
+    return /^linear-gradient\(\s*[-\d.]+deg\s*,[#\w\s.,%()-]+\)$/i.test(value) && !/url\s*\(/i.test(value) ? value : null;
+}
+
+function fontStack(value: unknown) {
+    const match = fonts.find(f => typeof value === "string" && f.value.toLowerCase() === value.toLowerCase());
+    return `${match ? `"${match.value}", ` : ""}system-ui, -apple-system, "Segoe UI", sans-serif`;
+}
+
+function isLight(hex: string) {
+    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex);
+    if (!m) return true;
+    const h = m[1].length === 3 ? m[1].split("").map(c => c + c).join("") : m[1];
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6;
+}
+
+const POSITIONS: ChatbotPosition[] = ["bottom-right", "bottom-left", "top-right", "top-left"];
 
 const launcherIconMap: Record<LauncherIcon, React.ReactNode> = {
     message: <MessageSquare className="w-6 h-6" />,
@@ -16,141 +50,258 @@ const launcherIconMap: Record<LauncherIcon, React.ReactNode> = {
     help: <HelpCircle className="w-6 h-6" />,
 };
 
+/* ---------- component ---------- */
+
 export function ChatWidget({ chatbotId }: { chatbotId: string }) {
 
+    const [bot, setBot] = useState<PublicBot | null>(null);
     const [isOpen, setIsOpen] = useState(false);
-    const { messages, isMsgLoading, sendMessageEmbed } = useChat(chatbotId, "public");
     const [input, setInput] = useState("");
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [chatbot, setChatbot] = useState<any>(null);
+    // Read from the browser on first render. Safe for hydration because nothing is rendered
+    // until the bot config has loaded on the client.
+    const isBrowser = typeof window !== "undefined";
+    const [embedded] = useState(() => (isBrowser ? window.self !== window.top : true));
+    const [compact, setCompact] = useState(() => (isBrowser ? window.innerWidth < 480 : false));
+    const [online, setOnline] = useState(() => (isBrowser ? navigator.onLine : true));
+    const { messages, isMsgLoading, sendMessage } = useChat(chatbotId, "public");
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
 
-    // ✅ Fetch chatbot config (theme + tone + etc)
+    const config = bot?.configuration ?? null;
+    const launcherConfig = config?.launcher ?? {};
+    const position: ChatbotPosition = POSITIONS.includes(config?.position as ChatbotPosition) ? (config?.position as ChatbotPosition) : "bottom-right";
+    const launcherSize = num(launcherConfig.size, defaultLauncher.size, 40, 96);
+
+    /* Tell the host page (widget.min.js) how big the iframe must be. */
+    const postLayout = useCallback((state: "hidden" | "closed" | "open") => {
+        if (window.parent === window) return;
+        window.parent.postMessage({ source: "chalpy", type: "layout", state, position, launcherSize, title: bot ? `Chat with ${bot.name}` : undefined }, "*");
+    }, [position, launcherSize, bot]);
+
+    // Environment: inside an iframe? phone-sized? online?
     useEffect(() => {
+        const update = () => setCompact(window.innerWidth < 480);
+        const goOnline = () => setOnline(true);
+        const goOffline = () => setOnline(false);
+        window.addEventListener("resize", update);
+        window.addEventListener("online", goOnline);
+        window.addEventListener("offline", goOffline);
+        return () => {
+            window.removeEventListener("resize", update);
+            window.removeEventListener("online", goOnline);
+            window.removeEventListener("offline", goOffline);
+        };
+    }, []);
 
-        // Public, safe subset of the bot config (no keys, prompts or files).
+    // Load the public (safe) bot config. Unknown or inactive bots stay hidden.
+    useEffect(() => {
         let cancelled = false;
         fetch(`/api/public/bot/${chatbotId}`)
             .then(res => (res.ok ? res.json() : null))
-            .then(data => { if (!cancelled) setChatbot(data); })
-            .catch(err => console.error("Chat widget failed to load", err));
+            .then((data: PublicBot | null) => {
+                if (cancelled) return;
+                const active = data?.configuration && (data.configuration.status ?? "active") === "active";
+                if (active) setBot(data);
+                else if (window.parent !== window) window.parent.postMessage({ source: "chalpy", type: "layout", state: "hidden" }, "*");
+            })
+            .catch(() => {
+                if (!cancelled && window.parent !== window) window.parent.postMessage({ source: "chalpy", type: "layout", state: "hidden" }, "*");
+            });
         return () => { cancelled = true; };
-
     }, [chatbotId]);
 
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    };
+    // Once loaded, show the launcher.
+    useEffect(() => {
+        if (bot && !isOpen) postLayout("closed");
+    }, [bot]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
-        scrollToBottom();
-    }, [messages]);
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }, [messages, isMsgLoading]);
 
-    const submitChat = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!input.trim() || isMsgLoading) return;
-        const msg = input;
+    const open = () => {
+        postLayout("open");          // grow the iframe first, then animate the panel in
+        setIsOpen(true);
+    };
+
+    const close = () => setIsOpen(false);   // iframe shrinks after the exit animation (onExitComplete)
+
+    useEffect(() => {
+        if (!isOpen) return;
+        if (!compact) setTimeout(() => inputRef.current?.focus(), 250);
+        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsOpen(false); };
+        // The host page forwards Escape when focus is outside the iframe.
+        const onHostMessage = (e: MessageEvent) => {
+            if (e.source === window.parent && e.data?.source === "chalpy-host" && e.data.type === "close") setIsOpen(false);
+        };
+        window.addEventListener("keydown", onKey);
+        window.addEventListener("message", onHostMessage);
+        return () => {
+            window.removeEventListener("keydown", onKey);
+            window.removeEventListener("message", onHostMessage);
+        };
+    }, [isOpen, compact]);
+
+    const submit = (e?: React.FormEvent) => {
+        e?.preventDefault();
+        const text = input.trim();
+        if (!text || isMsgLoading || !online) return;
         setInput("");
-        await sendMessageEmbed(msg);
-    }
-
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            submitChat(e);
-        }
+        sendMessage(text);
     };
 
-    // Hidden until the bot exists, has a theme and is active.
-    if (!chatbot?.configuration || (chatbot.configuration.status ?? 'active') !== 'active') return null;
+    if (!bot || !config) return null;
 
-    const theme: ThemeConfig = { ...defaultTheme, ...chatbot.configuration };
-    const launcher: ThemeConfig["launcher"] = { ...defaultLauncher, ...(chatbot.configuration.launcher ?? {}) };
+    /* ---------- resolved theme ---------- */
+    const bg = color(config.backgroundColor, defaultTheme.backgroundColor);
+    const text = color(config.textColor, defaultTheme.textColor);
+    const accent = color(config.accentColor, defaultTheme.accentColor);
+    const headerBg = gradientOrNull(config.gradient) ?? color(config.headerColor, defaultTheme.headerColor);
+    const radius = num(config.borderRadius, defaultTheme.borderRadius, 0, 32);
+    const light = isLight(bg);
+    const bubbleBg = light ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.10)";
+    const lineColor = light ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.15)";
+    const logoUrl = typeof config.logoUrl === "string" ? config.logoUrl : "";
 
-    const renderLauncherContent = () => {
-        if (launcher.logoUrl) {
-            return <img src={launcher.logoUrl} alt="Bot" className={`w-${launcher.padding} h-${launcher.padding} rounded-full object-contain`} />;
-        }
-        return launcherIconMap[launcher.icon] || <MessageSquare className="w-6 h-6" />;
+    const launcher = {
+        bg: color(launcherConfig.backgroundColor, defaultLauncher.backgroundColor),
+        radius: num(launcherConfig.borderRadius, defaultLauncher.borderRadius, 0, 50),
+        padding: num(launcherConfig.padding, defaultLauncher.padding, 0, 24),
+        icon: (launcherConfig.icon as LauncherIcon) in launcherIconMap ? (launcherConfig.icon as LauncherIcon) : "message",
+        logoUrl: typeof launcherConfig.logoUrl === "string" ? launcherConfig.logoUrl : "",
     };
 
-    const positionClasses: Record<string, any> = {
-        'bottom-right': 'bottom-4 right-4',
-        'bottom-left': 'bottom-4 left-4',
-        'top-right': 'top-4 right-4',
-        'top-left': 'top-4 left-4',
-    };
+    const fullScreen = compact && embedded;
+    const top = position.startsWith("top");
+    const left = position.endsWith("left");
 
-    const headerBg = theme.gradient !== 'none' ? theme.gradient : theme.headerColor;
+    // In the iframe the host sizes us, so fill it. Opened directly (share link), pin to a corner.
+    const launcherBox: React.CSSProperties = embedded
+        ? { position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }
+        : { position: "fixed", [top ? "top" : "bottom"]: 20, [left ? "left" : "right"]: 20 };
+
+    const panelBox: React.CSSProperties = embedded
+        ? { position: "fixed", inset: 0 }
+        : compact
+            ? { position: "fixed", inset: 0 }
+            : { position: "fixed", [top ? "top" : "bottom"]: 20, [left ? "left" : "right"]: 20, width: 380, height: "min(640px, calc(100vh - 40px))" };
 
     return (
-        <div className="relative w-full h-screen">
+        <div style={{ fontFamily: fontStack(config.fontFamily) }}>
 
             <AnimatePresence>
                 {!isOpen && (
-                    <motion.button initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }} onClick={() => setIsOpen(true)} className={`absolute ${positionClasses[theme.position]} cursor-pointer flex items-center justify-center text-white z-10`} style={{ background: launcher.backgroundColor, borderRadius: `${launcher.borderRadius}%`, width: launcher.size, height: launcher.size, padding: launcher.padding ?? 8 }}>
-                        {renderLauncherContent()}
-                    </motion.button>
+                    <div style={launcherBox}>
+                        <motion.button
+                            key="launcher"
+                            type="button"
+                            aria-label={`Open chat with ${bot.name}`}
+                            aria-expanded={false}
+                            initial={{ scale: 0, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0, opacity: 0 }}
+                            whileHover={{ scale: 1.06 }}
+                            whileTap={{ scale: 0.94 }}
+                            onClick={open}
+                            className="cursor-pointer flex items-center justify-center text-white shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-white/60"
+                            style={{ backgroundColor: launcher.bg, borderRadius: `${launcher.radius}%`, width: launcherSize, height: launcherSize, padding: launcher.padding }}
+                        >
+                            {launcher.logoUrl
+                                // eslint-disable-next-line @next/next/no-img-element
+                                ? <img src={launcher.logoUrl} alt="" className="h-full w-full rounded-full object-contain" />
+                                : launcherIconMap[launcher.icon]}
+                        </motion.button>
+                    </div>
                 )}
             </AnimatePresence>
 
-            {/* Chat Window */}
-            <AnimatePresence>
+            <AnimatePresence onExitComplete={() => postLayout("closed")}>
                 {isOpen && (
                     <motion.div
-                        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                        key="panel"
+                        role="dialog"
+                        aria-label={`Chat with ${bot.name}`}
+                        initial={{ opacity: 0, y: top ? -16 : 16, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 20, scale: 0.95 }}
-                        transition={{ type: 'spring', bounce: 0.3, duration: 0.5 }}
-                        className={`absolute ${positionClasses[theme.position]} w-[280px] sm:w-[320px] min-h-[400px] shadow-lg overflow-hidden flex flex-col`} style={{ borderRadius: theme.borderRadius, maxHeight: '400px' }}
+                        exit={{ opacity: 0, y: top ? -16 : 16, scale: 0.98 }}
+                        transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
+                        className="flex flex-col overflow-hidden shadow-2xl"
+                        style={{ ...panelBox, borderRadius: fullScreen || (compact && !embedded) ? 0 : radius, backgroundColor: bg, color: text }}
                     >
 
                         {/* Header */}
-                        <div className="px-3 sm:px-4 py-3 flex items-center justify-between text-white shrink-0 border-b-none" style={{ background: headerBg, fontFamily: theme.fontFamily }}>
-                            <div className="flex items-center gap-2">
-                                {theme.logoUrl ? (
-                                    <img src={theme.logoUrl} alt="Logo" className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-contain bg-white/20 p-0.5" />
+                        <div className="flex items-center justify-between gap-2 px-3 py-2.5 text-white shrink-0" style={{ background: headerBg, paddingTop: fullScreen ? "max(10px, env(safe-area-inset-top))" : undefined }}>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                {logoUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={logoUrl} alt="" className="w-9 h-9 rounded-full object-contain bg-white/20 p-0.5 shrink-0" />
                                 ) : (
-                                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/20 flex items-center justify-center">
-                                        <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                    <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                                        <Bot className="w-5 h-5" />
                                     </div>
                                 )}
-                                <div>
-                                    <p className="font-semibold text-xs sm:text-sm leading-tight">{chatbot.name || 'My Chatbot'}</p>
-                                    <p className="text-[10px] sm:text-xs opacity-80">Online</p>
+                                <div className="min-w-0">
+                                    <p className="font-semibold text-[15px] leading-tight truncate">{bot.name}</p>
+                                    <p className="text-xs opacity-85 flex items-center gap-1.5">
+                                        <span className={`inline-block h-1.5 w-1.5 rounded-full ${online ? "bg-green-300" : "bg-gray-300"}`} />
+                                        {online ? "Online" : "Offline"}
+                                    </p>
                                 </div>
                             </div>
-                            <button onClick={() => setIsOpen(false)} className="hover:bg-white/20 cursor-pointer rounded-full p-1 transition-colors">
-                                <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                            <button type="button" onClick={close} aria-label="Close chat" className="h-10 w-10 shrink-0 cursor-pointer rounded-full flex items-center justify-center hover:bg-white/20 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+                                <X className="w-5 h-5" />
                             </button>
                         </div>
 
                         {/* Messages */}
-                        <div className="flex-1 p-2.5 sm:p-3 space-y-2.5 overflow-y-auto" style={{ backgroundColor: theme.backgroundColor, color: theme.textColor }}>
-                            {messages.map((msg, i) => (
-                                <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.15 }} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                    <div className="max-w-[80%] px-2.5 py-1.5 sm:px-3 sm:py-2 text-[11px] sm:text-xs leading-relaxed" style={{ borderRadius: theme.borderRadius * 0.75, backgroundColor: msg.role === 'user' ? theme.accentColor : (theme.backgroundColor === '#ffffff' ? '#f3f4f6' : 'rgba(255,255,255,0.1)'), color: msg.role === 'user' ? '#ffffff' : theme.textColor }}>
-                                        <MarkdownRenderer className="text-xs" content={msg.content} />
-                                        {/* {msg.content} */}
+                        <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-2.5" aria-live="polite">
+                            {messages.map((msg) => (
+                                <motion.div key={msg.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                                    <div className="max-w-[85%] px-3 py-2 text-sm leading-relaxed break-words" style={{ borderRadius: Math.max(8, radius * 0.75), backgroundColor: msg.role === "user" ? accent : bubbleBg, color: msg.role === "user" ? "#ffffff" : text }}>
+                                        <MarkdownRenderer content={msg.content} />
                                     </div>
                                 </motion.div>
                             ))}
 
-                            {isMsgLoading && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="flex gap-1 px-3 py-2 w-fit" style={{ borderRadius: theme.borderRadius * 0.75, backgroundColor: theme.backgroundColor === '#ffffff' ? '#f3f4f6' : 'rgba(255,255,255,0.1)' }}>
-                                {[0, 1, 2].map((i) => (
-                                    <motion.span key={i} className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: theme.accentColor }} animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.8, delay: i * 0.15 }} />
-                                ))}
-                            </motion.div>}
+                            {isMsgLoading && messages[messages.length - 1]?.role === "user" && (
+                                <div className="flex gap-1 px-3 py-3 w-fit" style={{ borderRadius: Math.max(8, radius * 0.75), backgroundColor: bubbleBg }} aria-label="Assistant is typing">
+                                    {[0, 1, 2].map((i) => (
+                                        <motion.span key={i} className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: accent }} animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.8, delay: i * 0.15 }} />
+                                    ))}
+                                </div>
+                            )}
                             <div ref={messagesEndRef} />
                         </div>
 
+                        {!online && (
+                            <div className="flex items-center gap-2 px-3 py-2 text-xs shrink-0" style={{ backgroundColor: bubbleBg }}>
+                                <WifiOff className="w-3.5 h-3.5" /> You are offline. Messages will send when you reconnect.
+                            </div>
+                        )}
+
                         {/* Input */}
-                        <div className="px-2.5 sm:px-3 py-2 border-t flex items-center gap-2 shrink-0" style={{ backgroundColor: theme.backgroundColor, borderColor: theme.backgroundColor === '#ffffff' ? '#e5e7eb' : 'rgba(255,255,255,0.2)' }}>
-                            <input value={input} onKeyDown={handleKeyDown} onChange={(e) => setInput(e.target.value)} className="flex-1 text-[11px] sm:text-xs bg-transparent outline-none" style={{ color: theme.textColor }} placeholder="Type a message..." />
-                            <button onClick={submitChat} className="w-6 h-6 sm:w-7 sm:h-7 rounded-full cursor-pointer flex items-center justify-center text-white shrink-0" style={{ backgroundColor: theme.accentColor }}>
-                                <Send className="w-3 h-3" />
+                        <form onSubmit={submit} className="flex items-center gap-2 px-3 py-2.5 border-t shrink-0" style={{ borderColor: lineColor, paddingBottom: fullScreen ? "max(10px, env(safe-area-inset-bottom))" : undefined }}>
+                            <input
+                                ref={inputRef}
+                                value={input}
+                                onChange={(e) => setInput(e.target.value)}
+                                maxLength={4000}
+                                aria-label="Type your message"
+                                placeholder="Type a message…"
+                                enterKeyHint="send"
+                                autoComplete="off"
+                                // 16px prevents iOS Safari from zooming in on focus
+                                className="flex-1 min-w-0 bg-transparent outline-none text-base py-1.5 placeholder:opacity-60"
+                                style={{ color: text }}
+                            />
+                            <button type="submit" aria-label="Send message" disabled={!input.trim() || isMsgLoading || !online} className="h-10 w-10 shrink-0 cursor-pointer rounded-full flex items-center justify-center text-white transition-opacity disabled:opacity-40 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-offset-1" style={{ backgroundColor: accent }}>
+                                <Send className="w-4 h-4" />
                             </button>
-                        </div>
+                        </form>
+
+                        <a href="/" target="_blank" rel="noopener noreferrer" className="block text-center text-[11px] pb-1.5 opacity-50 hover:opacity-80 shrink-0" style={{ color: text }}>
+                            Powered by Chalpy AI
+                        </a>
 
                     </motion.div>
                 )}

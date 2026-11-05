@@ -1,20 +1,25 @@
-"use client";
-
 import { ChatWidget } from "@/components/chatbot/ChatWidget";
-import { isValidColor } from "@/lib/constants";
-import { useParams, useSearchParams } from "next/navigation";
 
-export default function EmbedPage() {
+export const metadata = {
+    title: "Chat",
+    robots: { index: false, follow: false },
+};
 
-    const { chatbotId } = useParams<{ chatbotId: string }>();
-    const searchParams = useSearchParams();
+/*
+  Rendered inside the iframe injected by /widget.min.js (or opened directly as a share link).
+  The page itself must be fully transparent so only the launcher / panel is visible.
+*/
+export default async function EmbedPage({ params }: { params: Promise<{ chatbotId: string }> }) {
 
-    const bg = searchParams.get("bg");
-    const safeBg = isValidColor(bg) ? bg : "transparent";
+    const { chatbotId } = await params;
 
     return (
-        <div id={`embed-widget-container-${chatbotId}`} style={{ height: "100vh", width: "100%", background: safeBg }}>
+        <>
+            <style>{`
+                html, body { background: transparent !important; color-scheme: normal; overflow: hidden; }
+                nextjs-portal { display: none; }
+            `}</style>
             <ChatWidget chatbotId={chatbotId} />
-        </div>
+        </>
     );
 }

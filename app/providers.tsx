@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SessionProvider } from "next-auth/react";
 import { ToastContainer } from 'react-toastify';
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { AuthProvider } from "@/store/AuthContext";
 
 /*
@@ -14,6 +15,11 @@ import { AuthProvider } from "@/store/AuthContext";
 export function Providers({ children }: { children: React.ReactNode }) {
 
     const [queryClient] = useState(() => new QueryClient());
+    const pathname = usePathname();
+
+    // The embeddable widget runs on other people's websites: keep it lean (no session polling,
+    // auth context or toasts), so each visitor only loads what the chat needs.
+    if (pathname?.startsWith("/v1/embed")) return <>{children}</>;
 
     return (
         <SessionProvider>

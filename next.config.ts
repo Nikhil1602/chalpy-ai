@@ -27,13 +27,30 @@ const nextConfig: NextConfig = {
 
   async headers() {
     return [
+      // The chat widget is meant to be framed by any customer website.
       {
-        source: "/embed/:path*",
+        source: "/v1/embed/:path*",
         headers: [
-          {
-            key: "X-Frame-Options",
-            value: "ALLOWALL",
-          },
+          { key: "Content-Security-Policy", value: "frame-ancestors *" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      // Everything else (dashboard, auth) must never be framed: blocks clickjacking.
+      {
+        source: "/((?!v1/embed).*)",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      // Loader script: short cache so updates reach embedded sites quickly.
+      {
+        source: "/widget.min.js",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=300, stale-while-revalidate=86400" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
         ],
       },
     ];

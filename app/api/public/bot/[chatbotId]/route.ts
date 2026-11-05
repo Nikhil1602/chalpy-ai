@@ -40,6 +40,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ chatbot
         return NextResponse.json({ error: "Chatbot not found" }, { status: 404 });
     }
 
-    return NextResponse.json(chatbot, { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=300" } });
+    return NextResponse.json(chatbot, { headers: { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=60" } });
 
 }
