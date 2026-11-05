@@ -1,7 +1,7 @@
 "use client";
 
 import { Message } from '@/types';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const META_MARKER = "\n__META__";
 
@@ -34,7 +34,7 @@ const useChat = (chatbotId: string, mode: "playground" | "public" = "playground"
     // Random id for this conversation (resets with "Reset"); used only to count conversations.
     const conversationIdRef = useRef<string>(newConversationId());
     const messagesRef = useRef(messages);
-    messagesRef.current = messages;
+    useEffect(() => { messagesRef.current = messages; }, [messages]);
     const inFlight = useRef(false);
 
     const sendMessage = useCallback(async (content: string) => {

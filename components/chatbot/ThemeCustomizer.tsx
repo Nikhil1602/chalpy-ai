@@ -171,7 +171,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <div className="space-y-1.5">
                                 <Label>Border Radius: <span className='text-orange-600'>{theme.borderRadius}px</span></Label>
                                 <div className='h-9 flex'>
-                                    <Slider aria-label="Border radius" value={[theme.borderRadius]} onValueChange={([v]: any) => onChange({ ...theme, borderRadius: v })} min={0} max={32} step={2} />
+                                    <Slider aria-label="Border radius" value={[theme.borderRadius]} onValueChange={([v]: number[]) => onChange({ ...theme, borderRadius: v })} min={0} max={32} step={2} />
                                 </div>
                             </div>
                         </div>
@@ -189,6 +189,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <Label>Chat Header Logo</Label>
                             <div className="flex items-center gap-3 flex-wrap">
                                 {logoPreview && (
+                                    // eslint-disable-next-line @next/next/no-img-element -- user-uploaded data URL
                                     <img src={logoPreview} alt="Logo" className="w-9 h-9 rounded-lg object-contain border border-border" />
                                 )}
                                 <label className="cursor-pointer">
@@ -241,7 +242,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <div className="space-y-2">
                                 <Label>Roundness: {launcher.borderRadius}%</Label>
                                 <div className='h-10 flex'>
-                                    <Slider aria-label="Launcher roundness" value={[launcher.borderRadius]} onValueChange={([v]: any) => onChange({ ...theme, launcher: { ...launcher, borderRadius: v } })} min={0} max={50} step={5} />
+                                    <Slider aria-label="Launcher roundness" value={[launcher.borderRadius]} onValueChange={([v]: number[]) => onChange({ ...theme, launcher: { ...launcher, borderRadius: v } })} min={0} max={50} step={5} />
                                 </div>
                             </div>
                         </div>
@@ -264,6 +265,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                                 <Label>Or Upload Custom Icon</Label>
                                 <div className="flex items-center gap-3 flex-wrap">
                                     {launcherLogoPreview && (
+                                        // eslint-disable-next-line @next/next/no-img-element -- user-uploaded data URL
                                         <img src={launcherLogoPreview} alt="Launcher" className="w-10 h-10 object-contain" />
                                     )}
                                     <label className="cursor-pointer">
@@ -284,7 +286,7 @@ export function ThemeCustomizer({ theme, onChange, botName }: ThemeCustomizerPro
                             <div className="space-y-2 w-full">
                                 <Label>Size: <span className="text-orange-600">{launcher.size}px</span></Label>
                                 <div className='h-8 flex'>
-                                    <Slider aria-label="Launcher size" value={[launcher.size]} onValueChange={([v]: any) => onChange({ ...theme, launcher: { ...launcher, size: v } })} min={40} max={72} step={4} />
+                                    <Slider aria-label="Launcher size" value={[launcher.size]} onValueChange={([v]: number[]) => onChange({ ...theme, launcher: { ...launcher, size: v } })} min={40} max={72} step={4} />
                                 </div>
                             </div>
 

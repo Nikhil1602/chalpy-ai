@@ -41,6 +41,8 @@ const useKnowledgeBase = (workspaceId: string = "") => {
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
+        // Fetch once the workspace is known; the loader sets its own loading flag.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (workspaceId) loadFiles();
     }, [workspaceId, loadFiles]);
 
@@ -53,7 +55,7 @@ const useKnowledgeBase = (workspaceId: string = "") => {
         return () => clearInterval(timer);
     }, [hasProcessing, loadFiles]);
 
-    const getSelectiveFiles = async (ids: string[]) => {
+    const getSelectiveFiles = async (ids: string[]): Promise<KnowledgeFile[]> => {
 
         try {
             const resp = await axios.post(`/api/knowledge/files`, { knowledgeIds: ids });

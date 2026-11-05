@@ -1,4 +1,4 @@
-import { AIModelConfig, AIPlatform, ChatbotPosition, FontFamily, GuardrailRule, LauncherConfig, ThemeConfig } from "@/types";
+import { AIPlatform, ChatbotPosition, FontFamily, GuardrailRule, LauncherConfig, ThemeConfig } from "@/types";
 import { Ban, BookOpen, Bot, Brain, CheckCircle2, Cpu, DollarSign, Eye, Globe, Headphones, Key, KeyRound, Layers, LayoutDashboard, Paintbrush, Palette, Rocket, Server, Settings, Shield, ShieldCheck, ShieldOff, Target, Upload, Wrench } from "lucide-react";
 import chatgptImg from "@/public/chatgpt-icon.png";
 import geminiImg from "@/public/google-gemini-icon.png";
@@ -8,7 +8,7 @@ import groqImg from "@/public/grok-icon.png";
 import metaImg from "@/public/meta-ai-icon.png";
 import mistralImg from "@/public/mistral-ai-icon.png"
 
-export function escapeHtml(value: unknown): string {
+function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -126,11 +126,6 @@ export const defaultTheme: ThemeConfig = {
   launcher: defaultLauncher,
 };
 
-export const defaultAIModel: AIModelConfig = {
-  provider: 'groq',
-  model: 'openai/gpt-oss-20b',
-  apiKey: '',
-};
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
@@ -299,7 +294,6 @@ export const positions: { value: ChatbotPosition; label: string }[] = [
 
 export const ALLOWED_TONES = ["professional", "casual", "friendly", "formal"] as const;
 
-export const DEPLOYED_URL = 'https://chalpy-ai.vercel.app/v1/embed'
 
 export const ALLOWED_TYPES = [
   "application/pdf",
@@ -476,30 +470,19 @@ export function isValidColor(color: string | null | undefined): color is string 
 
 }
 
+/*
+  Normalise extracted text for chunking: keep paragraph breaks (the splitter uses them),
+  collapse runs of spaces, drop control characters. Unicode letters are preserved.
+*/
 export function cleanText(text: string) {
 
-  return text.replace(/\s+/g, " ").replace(/\n{2,}/g, "\n").trim();
-
-}
-
-export function removeNoise(text: string) {
-
-  const lines = text.split("\n");
-
-  const frequency: Record<string, number> = {};
-
-  // count repeated lines
-  lines.forEach(line => {
-    const l = line.trim();
-    if (!l) return;
-    frequency[l] = (frequency[l] || 0) + 1;
-  });
-
-  // remove lines repeated too often (headers/footers)
-  return lines.filter(line => {
-    const l = line.trim();
-    return !l || frequency[l] < 3;
-  }).join("\n");
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/[ \t\u00A0]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 
 }
 
@@ -511,9 +494,11 @@ export function safeDecode(text: string) {
   }
 }
 
+/* PDF text: remove control/replacement characters but keep accented and non-Latin text. */
 export function cleanPdfText(text: string) {
   return text
-    .replace(/[^\x00-\x7F]+/g, " ") // remove weird unicode
-    .replace(/\s+/g, " ")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F�]/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
     .trim();
 }

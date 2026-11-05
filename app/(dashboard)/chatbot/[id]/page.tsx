@@ -56,16 +56,16 @@ export default function ChatbotEditor() {
 
     const fetchChatBot = async () => {
 
-      fetchBot(id as string, (data: any) => {
-        setSelectedGuardrailIds(data.guardrails?.filter((g: any) => g.enabled).map((g: any) => g.id) || []);
-        setSelectedKnowledgeIds(new Set(data.knowledge?.filter((k: any) => k.enabled).map((k: any) => k.id) || []));
+      fetchBot(id as string, (data) => {
+        setSelectedGuardrailIds(data.guardrails?.filter((g) => g.enabled).map((g) => g.id) || []);
+        setSelectedKnowledgeIds(new Set(data.knowledge?.filter((k) => k.enabled).map((k) => k.id) || []));
       });
 
     }
 
     fetchChatBot();
 
-  }, [id]);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { steps, currentStep, completedSteps, goNext, goPrev, handleStepClick } = useStepper({ isNew, formData, initialStep: !isNew && searchParams.get('step') === 'deploy' ? 5 : 0 });
 
@@ -169,7 +169,7 @@ export default function ChatbotEditor() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Basic Information</CardTitle>
-                      <CardDescription className='text-muted-foreground'>Set up your chatbot's identity</CardDescription>
+                      <CardDescription className='text-muted-foreground'>Set up your chatbot&apos;s identity</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="space-y-2">
@@ -178,7 +178,7 @@ export default function ChatbotEditor() {
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="description">Description</Label>
-                        <Textarea id="description" placeholder="Briefly describe what this chatbot does..." value={formData.description} onChange={(e: any) => setFormData({ ...formData, description: e.target.value })} />
+                        <Textarea id="description" placeholder="Briefly describe what this chatbot does..." value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} />
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="role">Role <span className="text-red-500">*</span></Label>
@@ -233,7 +233,7 @@ export default function ChatbotEditor() {
                   <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
                     <Palette className="w-5 h-5 text-orange-500" /> Theme & Appearance
                   </h2>
-                  <ThemeCustomizer theme={formData.configuration || defaultTheme} onChange={(theme: any) => setFormData({ ...formData, configuration: theme })} botName={formData.name || ''} />
+                  <ThemeCustomizer theme={formData.configuration || defaultTheme} onChange={(theme) => setFormData({ ...formData, configuration: theme })} botName={formData.name || ''} />
                 </div>
               </div>
             )}
@@ -245,7 +245,7 @@ export default function ChatbotEditor() {
 
             {/* Step 2: System Prompt */}
             {currentStep === 2 && (
-              <SystemPromptStep systemPrompt={formData.systemPrompt || ''} onChange={(systemPrompt: any) => setFormData({ ...formData, systemPrompt })} />
+              <SystemPromptStep systemPrompt={formData.systemPrompt || ''} onChange={(systemPrompt) => setFormData({ ...formData, systemPrompt })} />
             )}
 
             {/* Step 3: Guardrails */}

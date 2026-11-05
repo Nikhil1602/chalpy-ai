@@ -13,7 +13,7 @@ import { useChat } from '@/hooks';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import SidebarContainer from '@/components/layout/SidebarContainer';
-import { Chatbot } from '@/types';
+import { Chatbot, KnowledgeFile } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Playground() {
@@ -24,11 +24,11 @@ export default function Playground() {
     const { messages, isMsgLoading, sendMessage, tokens, clearMessages } = useChat(id as string, "playground");
     const router = useRouter();
 
-    const [showDevMode, setShowDevMode] = useState(false);
+    const showDevMode = false;
     const [showPrompt, setShowPrompt] = useState(false);
     const [showPrompt2, setShowPrompt2] = useState(false);
 
-    const [currentKnowledgeBase, setCurrentKnowledgeBase] = useState([]);
+    const [currentKnowledgeBase, setCurrentKnowledgeBase] = useState<KnowledgeFile[]>([]);
     const [currentKnowledgeIds, setCurrentKnowledgeIds] = useState<string[] | []>([]);
 
     useEffect(() => {
@@ -42,8 +42,8 @@ export default function Playground() {
 
         const fetchChatBot = async () => {
 
-            fetchBot(id as string, (data: any) => {
-                setChatbot(data as Chatbot);
+            fetchBot(id as string, (data) => {
+                setChatbot(data);
                 getKnowledgeBases(data);
             });
 
@@ -51,7 +51,7 @@ export default function Playground() {
 
         fetchChatBot();
 
-    }, [id]);
+    }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!chatbot) {
         return (
@@ -150,7 +150,7 @@ export default function Playground() {
                                             No sources found!
                                         </div>
                                     </div> :
-                                    currentKnowledgeBase.map((x: { id: string; name: string; status?: string }) => (
+                                    currentKnowledgeBase.map((x) => (
                                         <div key={x.id} className='flex gap-2 items-center bg-muted p-2 rounded-sm mb-1'>
                                             <File size={16} className='text-muted-foreground shrink-0' />
                                             <p className='text-xs text-foreground truncate flex-1'>{x.name}</p>

@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { ChatInterfaceProps } from '@/types';
 import { MarkdownRenderer } from '@/components/chatbot/MarkdownRenderer';
 
-export function ChatInterface({ messages, chatbot, isLoading, selectedIds, onSendMessage, placeholder = 'Type your message...', showSources = false }: ChatInterfaceProps) {
+export function ChatInterface({ messages, isLoading, onSendMessage, placeholder = 'Type your message...' }: ChatInterfaceProps) {
 
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -48,7 +48,7 @@ export function ChatInterface({ messages, chatbot, isLoading, selectedIds, onSen
                             Start a conversation
                         </h3>
                         <p className="text-muted-foreground max-w-sm">
-                            Send a message to test your chatbot's responses and behavior.
+                            Send a message to test your chatbot&apos;s responses and behavior.
                         </p>
                     </div>
                 )}

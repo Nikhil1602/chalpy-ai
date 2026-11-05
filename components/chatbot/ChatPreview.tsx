@@ -30,7 +30,8 @@ export function ChatPreview({ theme, botName }: ChatPreviewProps) {
 
     const renderLauncherContent = () => {
         if (launcher.logoUrl) {
-            return <img src={launcher.logoUrl} alt="Bot" className={`w-${launcher.padding} h-${launcher.padding} rounded-full object-contain`} />;
+            // eslint-disable-next-line @next/next/no-img-element -- user-supplied data URL, not optimisable
+            return <img src={launcher.logoUrl} alt="" className="h-full w-full rounded-full object-contain" />;
         }
         return launcherIconMap[launcher.icon] || <MessageSquare className="w-6 h-6" />;
     };
@@ -54,6 +55,7 @@ export function ChatPreview({ theme, botName }: ChatPreviewProps) {
                         <div className="px-3 sm:px-4 py-3 flex items-center justify-between text-white shrink-0 border-b-none" style={{ background: headerBg }}>
                             <div className="flex items-center gap-2">
                                 {theme.logoUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element -- user-uploaded data URL
                                     <img src={theme.logoUrl} alt="Logo" className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-contain bg-white/20 p-0.5" />
                                 ) : (
                                     <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/20 flex items-center justify-center">

@@ -1,7 +1,7 @@
 import { ALLOWED_TONES } from "@/lib/constants";
 import { LucideIcon } from "lucide-react";
 import { StaticImageData } from "next/image";
-import { ChangeEvent, Dispatch, ReactNode, Ref, RefObject, SetStateAction } from "react";
+import { ChangeEvent, Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 
 export type StorageType = 'local' | 'session';
 
@@ -40,11 +40,6 @@ export interface ThemeConfig {
 
 export type AIProvider = 'chatgpt' | 'claude' | 'meta' | 'groq' | 'mistral' | 'gemini' | 'deepseek';
 
-export interface AIModelConfig {
-    provider: AIProvider;
-    apiKey: string;
-    model: string;
-};
 
 export type TextModel = {
     value: string
@@ -69,9 +64,9 @@ export interface Chatbot {
     tone: 'professional' | 'friendly' | 'casual' | 'formal';
     role: string;
     enableMemory: boolean;
-    guardrails: any[];
+    guardrails: GuardrailRule[];
     guardrailIds?: string[];
-    knowledge: any[];
+    knowledge: KnowledgeFile[];
     workspaceId: string;
     configuration: ThemeConfig;
     apiKey: string;
@@ -88,19 +83,9 @@ export interface GuardrailRule {
     id: string;
     name: string;
     description: string;
-    enabled: boolean;
+    enabled?: boolean;
 };
 
-export interface KnowledgeSource {
-    id: string;
-    name: string;
-    type: 'pdf' | 'text' | 'url';
-    content: string;
-    chunks: number;
-    status: 'processing' | 'ready' | 'error';
-    createdAt: Date;
-    chatbotId: string;
-};
 
 export interface Message {
     id: string;
@@ -121,13 +106,6 @@ export interface Conversation {
     updatedAt: Date;
 };
 
-export interface DeploymentConfig {
-    chatbotId: string;
-    embedScript: string;
-    publicEndpoint: string;
-    token: string;
-    customization: WidgetCustomization;
-};
 
 export interface WidgetCustomization {
     primaryColor: string;
@@ -263,9 +241,6 @@ export interface ChatInterfaceProps {
     showSources?: boolean;
 }
 
-export interface UseChatbotOptions {
-    chatbotId: string;
-}
 
 export interface MetricChartProps {
     title: string;
@@ -286,54 +261,8 @@ export interface StatCardProps {
     index?: number;
 }
 
-export interface GuardrailHookTypes {
-    isGuardrailLoading: boolean;
-    isGuardrailSaving: boolean;
-    guardrails: [] | GuardrailRule[];
-    getAllGuardrails: () => Promise<void>;
-    addGuardrail: (rule: Omit<GuardrailRule, "id" | "enabled">) => Promise<boolean>;
-    updateGuardrail: (id: string, updates: Partial<GuardrailRule>) => Promise<boolean>;
-    deleteGuardrail: (id: string) => Promise<boolean>;
-}
 
-export interface ChatbotHookTypes {
-    chatbots: Chatbot[];
-    getAllChatbots: () => Promise<void>;
-    addChatbot: (chatbot: Chatbot) => Promise<any>;
-    updateChatbot: (id: string, updates: Partial<Chatbot>, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string>) => Promise<any>;
-    deleteChatbot: (id: string) => Promise<void>;
-    getChatbot: (id: string) => Chatbot | undefined;
-    handleSaveAdd: ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
-    handleSaveUpdate: ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string; selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
-    isChatbotsLoading: boolean;
-    isSaving: boolean;
-    formData: Partial<Chatbot>;
-    setFormData: Dispatch<SetStateAction<Partial<Chatbot>>>;
-}
 
-export interface KnowledgeBaseHookTypes {
-    knowledgeFiles: KnowledgeFile[];
-    inputRef: RefObject<HTMLInputElement | null>;
-    selectedIds: Set<string>;
-    uploadProgress: number;
-    getSelectiveFiles: (ids: string[]) => Promise<any>;
-    showLoader: boolean;
-    selectedKnowledgeIds: Set<string>;
-    toggleSelectKnowledgeFile: (id: string) => void;
-    getFileIcon: (type: string) => any;
-    handleFiles: (fileList: FileList | null) => void;
-    handleDrop: (e: React.DragEvent) => void;
-    removeFile: (id: string) => Promise<void>;
-    removeSelectedFile: () => Promise<void>;
-    loadFiles: (silent?: boolean) => Promise<void>;
-    isFilesLoading: boolean;
-    isUploading: boolean;
-    isDeleting: boolean;
-    retryingIds: Set<string>;
-    retryFile: (id: string) => Promise<void>;
-    toggleAllFiles: () => void;
-    toggleSelectFile: (id: string) => void;
-}
 
 export interface WorkspaceContextType {
     currentWorkspace: Workspace | null;
@@ -348,23 +277,23 @@ export interface WorkspaceContextType {
     deleteGuardrail: (id: string) => Promise<boolean>;
     chatbots: Chatbot[];
     getAllChatbots: () => Promise<void>;
-    addChatbot: (chatbot: Chatbot) => Promise<any>;
-    updateChatbot: (id: string, updates: Partial<Chatbot>, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string>) => Promise<any>;
+    addChatbot: (chatbot: Partial<Chatbot>) => Promise<Chatbot | null>;
+    updateChatbot: (id: string, updates: Partial<Chatbot>, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string>) => Promise<Chatbot | null>;
     deleteChatbot: (id: string) => Promise<void>;
     getChatbot: (id: string) => Chatbot | undefined;
     handleSaveAdd: ({ selectedGuardrailIds, selectedKnowledgeIds }: { selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
-    handleSaveUpdate: ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string; selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<any>;
+    handleSaveUpdate: ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string; selectedGuardrailIds: string[]; selectedKnowledgeIds: Set<string> }) => Promise<Chatbot | null>;
     isChatbotsLoading: boolean;
     isSaving: boolean;
     formData: Partial<Chatbot>;
-    fetchBot: (id: string, cb: (data: any) => void) => Promise<void>;
+    fetchBot: (id: string, cb: (data: Chatbot) => void) => Promise<void>;
     resetForm: () => void;
     setFormData: Dispatch<SetStateAction<Partial<Chatbot>>>;
     knowledgeFiles: KnowledgeFile[];
     inputRef: RefObject<HTMLInputElement | null>;
     selectedIds: Set<string>;
     uploadProgress: number;
-    getSelectiveFiles: (ids: string[]) => Promise<any>;
+    getSelectiveFiles: (ids: string[]) => Promise<KnowledgeFile[]>;
     showLoader: boolean;
     selectedKnowledgeIds: Set<string>;
     toggleSelectKnowledgeFile: (id: string) => void;
@@ -395,21 +324,5 @@ export interface KnowledgeFile {
     enabled?: boolean;
 }
 
-export interface KnowledgeStepProps {
-    files: KnowledgeFile[];
-    onChange: (files: KnowledgeFile[]) => void;
-}
 
 export type Tone = typeof ALLOWED_TONES[number];
-
-export interface ChatHandlePropTypes {
-    message: string;
-    workspaceId: string;
-    knowledgeIds: string[];
-    provider: string;
-    model: string;
-    apiKey?: string;
-    tone?: Tone | null;
-    enabledMemory?: boolean;
-    history?: string[];
-}

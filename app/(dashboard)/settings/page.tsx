@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { signOut, useSession } from 'next-auth/react';
 import axios from 'axios';
@@ -56,9 +56,11 @@ export default function Settings() {
     });
 
     /* ---------- profile ---------- */
-    const [name, setName] = useState('');
+    // Only unsaved edits live in state; otherwise show the saved value.
+    const [nameDraft, setNameDraft] = useState<string | null>(null);
+    const name = nameDraft ?? account?.name ?? '';
+    const setName = (v: string) => setNameDraft(v);
     const [savingName, setSavingName] = useState(false);
-    useEffect(() => { if (account) setName(account.name ?? ''); }, [account]);
 
     const saveName = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -68,6 +70,7 @@ export default function Settings() {
             const { data } = await axios.patch('/api/account', { name });
             queryClient.setQueryData(['account'], (prev: Account | undefined) => (prev ? { ...prev, name: data.name } : prev));
             await updateSession({ name: data.name });
+            setNameDraft(null);
             showToast('Profile updated', 'success');
         } catch (err) {
             showToast(apiError(err, 'Could not update profile'), 'error');
@@ -77,9 +80,10 @@ export default function Settings() {
     };
 
     /* ---------- workspace ---------- */
-    const [workspaceName, setWorkspaceName] = useState('');
+    const [workspaceDraft, setWorkspaceDraft] = useState<string | null>(null);
+    const workspaceName = workspaceDraft ?? currentWorkspace?.name ?? '';
+    const setWorkspaceName = (v: string) => setWorkspaceDraft(v);
     const [savingWorkspace, setSavingWorkspace] = useState(false);
-    useEffect(() => { if (currentWorkspace) setWorkspaceName(currentWorkspace.name); }, [currentWorkspace]);
 
     const saveWorkspace = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -88,6 +92,7 @@ export default function Settings() {
         try {
             const { data } = await axios.patch('/api/workspace', { name: workspaceName });
             setCurrentWorkspace(prev => (prev ? { ...prev, name: data.name } : prev));
+            setWorkspaceDraft(null);
             showToast('Workspace renamed', 'success');
         } catch (err) {
             showToast(apiError(err, 'Could not rename workspace'), 'error');

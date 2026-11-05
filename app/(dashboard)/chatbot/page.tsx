@@ -23,7 +23,7 @@ const Chatbot = () => {
 
         getAllChatbots();
 
-    }, []);
+    }, [getAllChatbots]);
 
     return (
         <SidebarContainer>

@@ -127,7 +127,7 @@ const HeroSection = () => {
                                             </div>
                                             <div className="flex justify-start">
                                                 <div className="rounded-xl rounded-bl-sm bg-gray-800 px-4 py-2 max-w-[85%]">
-                                                    <span className="text-sm text-gray-300">To reset your password, go to Settings → Account → Security. Click "Change Password" and follow the prompts.</span>
+                                                    <span className="text-sm text-gray-300">To reset your password, go to Settings → Account → Security. Click &quot;Change Password&quot; and follow the prompts.</span>
                                                 </div>
                                             </div>
                                         </div>

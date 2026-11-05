@@ -29,6 +29,8 @@ const useGuardrails = (workspaceId: string = "") => {
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
+        // Fetch once the workspace is known; the loader sets its own loading flag.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (workspaceId) getAllGuardrails();
     }, [workspaceId, getAllGuardrails]);
 

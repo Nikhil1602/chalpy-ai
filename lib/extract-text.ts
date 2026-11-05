@@ -9,16 +9,12 @@ const CSV_FILE = "text/csv";
 const MD_FILE = "text/markdown";
 const PDF_FILE = "application/pdf";
 
-export async function extractText(file: File) {
-
-    // console.log("===========================================>")
-    // console.log(file.type);
-    // console.log("===========================================>");
+export async function extractText(file: File): Promise<string> {
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
     if (file.type === PDF_FILE) {
-        return new Promise((resolve, reject) => {
+        return new Promise<string>((resolve, reject) => {
             const pdfParser = new PDFParser();
             pdfParser.on("pdfParser_dataError", reject);
             pdfParser.on("pdfParser_dataReady", (pdfData) => {
@@ -50,7 +46,7 @@ export async function extractText(file: File) {
 
         const records = parse(buffer);
 
-        return records.map((row: any) => row.join(" ")).join("\n");
+        return (records as string[][]).map((row) => row.join(" ")).join("\n");
 
     }
 

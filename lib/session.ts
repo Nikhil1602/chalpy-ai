@@ -20,6 +20,10 @@ export async function getOrCreateWorkspace(userId: string, email?: string | null
 
     if (existing) return existing;
 
+    // The session can outlive the account (e.g. deleted on another device): don't create orphans.
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) return null;
+
     const workspaceName = name ? `${name.split(" ")[0]}'s Workspace` : "My Workspace";
 
     // Hand the pre-launch shared data to the configured owner (once).
@@ -52,6 +56,10 @@ export async function requireWorkspace(): Promise<WorkspaceResult> {
     }
 
     const workspace = await getOrCreateWorkspace(userId, session.user?.email, session.user?.name);
+
+    if (!workspace) {
+        return { ok: false, response: NextResponse.json({ error: "SESSION_EXPIRED" }, { status: 401 }) };
+    }
 
     return { ok: true, userId, workspaceId: workspace.id, workspace: { id: workspace.id, name: workspace.name } };
 

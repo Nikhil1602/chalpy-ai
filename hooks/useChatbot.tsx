@@ -59,6 +59,8 @@ export default function useChatbot(workspaceId: string = "") {
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
+        // Fetch once the workspace is known; the loader sets its own loading flag.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (workspaceId) getAllChatbots();
     }, [workspaceId, getAllChatbots]);
 
@@ -120,14 +122,13 @@ export default function useChatbot(workspaceId: string = "") {
 
     const getChatbot = (id: string) => chatbots.find(bot => bot.id === id);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const fetchBot = async (id: string, cb: (data: any) => void) => {
+    const fetchBot = async (id: string, cb: (data: Chatbot) => void) => {
 
         try {
             setChatbotsLoading(true);
-            const res = await axios.get(`/api/chatbots/${id}`);
+            const res = await axios.get<Chatbot>(`/api/chatbots/${id}`);
             const data = res.data;
-            setFormData({ ...data, apiKey: "", guardrails: data.guardrailLinks || [], knowledge: data.knowledgeLinks || [] });
+            setFormData({ ...data, apiKey: "" });
             cb(data);
         } catch (e) {
             console.error(e);

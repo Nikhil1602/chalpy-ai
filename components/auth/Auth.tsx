@@ -57,7 +57,8 @@ const AuthPage = () => {
     const handleSubmit = async (e: React.FormEvent) => {
 
         e.preventDefault();
-        authState.hasSignUp ? signup() : login();
+        if (authState.hasSignUp) signup();
+        else login();
 
     };
 
@@ -69,8 +70,9 @@ const AuthPage = () => {
             <motion.div className="pointer-events-none absolute w-[400px] h-[400px] rounded-full blur-3xl" style={{ background: "radial-gradient(circle, hsl(30 100% 60% / 0.14), transparent 70%)", bottom: "-10%", left: "-5%" }} animate={{ y: [0, -20, 0], x: [0, 20, 0] }} transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }} />
             {authState.isVerificationSend ?
                 <motion.div initial={{ opacity: 0, y: 30, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }} className="w-full max-w-md border p-8 rounded-2xl text-center">
-                    <h1 className="text-2xl font-bold text-gray-200">Verification link sent! ✅</h1>
-                    <p className="text-gray-500 mt-2">You're all set up and ready to go. kindly open your email to verify your account.</p>
+                    <h1 className="text-2xl font-bold text-gray-200">Check your inbox ✅</h1>
+                    <p className="text-gray-400 mt-2">We sent a verification link to <span className="text-gray-200">{user.email}</span>. Open it to activate your account, then sign in.</p>
+                    <p className="text-gray-500 mt-4 text-sm">Didn&apos;t get it? Check spam, or sign in and use &quot;Resend verification&quot;.</p>
                 </motion.div>
                 : <motion.div initial={{ opacity: 0, y: 30, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }} className="w-full max-w-md">
                     <div className="border border-gray-700 glow-lg rounded-2xl m-2 sm:m-8 p-8 shadow-2xl">
@@ -94,13 +96,13 @@ const AuthPage = () => {
 
                         {/* Social buttons */}
                         <motion.div className="space-y-3 mb-4" variants={itemVariants}>
-                            <motion.button onClick={() => signIn("google", { callbackUrl: "/dashboard" })} className="flex cursor-pointer gap-2 items-center justify-center w-full py-3 px-4 rounded-xl border border-border bg-orange-600 text-sm text-foreground hover:bg-primary/5 transition-colors" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
-                                <FaGoogle className="w-5 h-5 text-foreground" />
-                                <span className="text-secondary-foreground text-sm">Continue with Google</span>
+                            <motion.button type="button" onClick={() => signIn("google", { callbackUrl: "/dashboard" })} className="flex cursor-pointer gap-2 items-center justify-center w-full py-3 px-4 rounded-xl border border-border bg-orange-600 text-sm text-white hover:bg-orange-700 transition-colors" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
+                                <FaGoogle aria-hidden className="w-5 h-5" />
+                                <span className="text-sm">Continue with Google</span>
                             </motion.button>
-                            <motion.button onClick={() => signIn("github", { callbackUrl: "/dashboard" })} className="flex cursor-pointer gap-2 items-center justify-center w-full py-3 px-4 rounded-xl border border-border bg-gray-800 text-sm text-foreground hover:bg-primary/5 transition-colors" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
-                                <FaGithub className="w-5 h-5 text-foreground" />
-                                <span className="text-secondary-foreground text-sm">Continue with GitHub</span>
+                            <motion.button type="button" onClick={() => signIn("github", { callbackUrl: "/dashboard" })} className="flex cursor-pointer gap-2 items-center justify-center w-full py-3 px-4 rounded-xl border border-border bg-gray-800 text-sm text-white hover:bg-gray-700 transition-colors" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
+                                <FaGithub aria-hidden className="w-5 h-5" />
+                                <span className="text-sm">Continue with GitHub</span>
                             </motion.button>
                         </motion.div>
 
@@ -116,31 +118,32 @@ const AuthPage = () => {
                             <motion.form key={authState.hasSignUp ? "signup-form" : "signin-form"} variants={formVariants} initial="hidden" animate="visible" exit="exit" onSubmit={handleSubmit} className="space-y-4">
                                 {authState.hasSignUp && (
                                     <motion.div variants={itemVariants}>
-                                        <label className="text-xs font-medium text-gray-400 mb-1.5 block">Full Name</label>
+                                        <label htmlFor="auth-name" className="text-xs font-medium text-gray-400 mb-1.5 block">Full Name</label>
                                         <div className="relative">
                                             <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                                            <input type="text" name="name" value={user.name} required={authState.hasSignUp} onChange={(e) => handleAuthChange(e)} placeholder="John Doe" className="w-full pl-10 pr-4 bg-gray-900 py-3 rounded-xl bg-input border border-border text-gray-100 selection:bg-orange-800 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50 transition-all duration-200" />
+                                            <input id="auth-name" autoComplete="name" type="text" name="name" value={user.name} required={authState.hasSignUp} onChange={(e) => handleAuthChange(e)} placeholder="John Doe" className="w-full pl-10 pr-4 bg-gray-900 py-3 rounded-xl bg-input border border-border text-gray-100 selection:bg-orange-800 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50 transition-all duration-200" />
                                         </div>
                                     </motion.div>
                                 )}
 
                                 <motion.div variants={itemVariants}>
-                                    <label className="text-xs font-medium text-gray-400 mb-1.5 block">Email</label>
+                                    <label htmlFor="auth-email" className="text-xs font-medium text-gray-400 mb-1.5 block">Email</label>
                                     <div className="relative">
                                         <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                                        <input type="email" name="email" value={user.email} required onChange={(e) => handleAuthChange(e)} placeholder="you@example.com" className="w-full pl-10 pr-4 py-3 bg-gray-900 rounded-xl bg-input border border-border text-gray-100 selection:bg-orange-800 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50 transition-all duration-200" />
+                                        <input id="auth-email" autoComplete="email" type="email" name="email" value={user.email} required onChange={(e) => handleAuthChange(e)} placeholder="you@example.com" className="w-full pl-10 pr-4 py-3 bg-gray-900 rounded-xl bg-input border border-border text-gray-100 selection:bg-orange-800 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50 transition-all duration-200" />
                                     </div>
                                 </motion.div>
 
                                 <motion.div variants={itemVariants}>
-                                    <label className="text-xs font-medium text-gray-400 mb-1.5 block">Password</label>
+                                    <label htmlFor="auth-password" className="text-xs font-medium text-gray-400 mb-1.5 block">Password</label>
                                     <div className="relative">
                                         <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                                        <input type={showPassword ? "text" : "password"} name="password" value={user.password} required onChange={(e) => handleAuthChange(e)} placeholder="••••••••" className="w-full pl-10 pr-12 bg-gray-900 py-3 rounded-xl bg-input border border-border text-gray-100 selection:bg-orange-800 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50 transition-all duration-200" />
-                                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-100 transition-colors">
+                                        <input id="auth-password" autoComplete={authState.hasSignUp ? "new-password" : "current-password"} minLength={authState.hasSignUp ? 8 : undefined} aria-describedby={authState.hasSignUp ? "auth-password-hint" : undefined} type={showPassword ? "text" : "password"} name="password" value={user.password} required onChange={(e) => handleAuthChange(e)} placeholder="••••••••" className="w-full pl-10 pr-12 bg-gray-900 py-3 rounded-xl bg-input border border-border text-gray-100 selection:bg-orange-800 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50 transition-all duration-200" />
+                                        <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md cursor-pointer text-gray-500 hover:text-gray-100 transition-colors">
                                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                         </button>
                                     </div>
+                                    {authState.hasSignUp && <p id="auth-password-hint" className="mt-1.5 text-xs text-gray-500">At least 8 characters.</p>}
                                 </motion.div>
 
                                 {!authState.hasSignUp && (
