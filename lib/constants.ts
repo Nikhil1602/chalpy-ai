@@ -1,5 +1,5 @@
 import { AIPlatform, ChatbotPosition, FontFamily, GuardrailRule, LauncherConfig, ThemeConfig } from "@/types";
-import { Ban, BookOpen, Bot, Brain, CheckCircle2, Cpu, DollarSign, Eye, Globe, Headphones, Key, KeyRound, Layers, LayoutDashboard, Paintbrush, Palette, Rocket, Server, Settings, Shield, ShieldCheck, ShieldOff, Target, Upload, Wrench } from "lucide-react";
+import { Ban, BookOpen, Bot, MessagesSquare, Brain, CheckCircle2, Cpu, DollarSign, Eye, Globe, Headphones, Key, KeyRound, Layers, LayoutDashboard, Paintbrush, Palette, Rocket, Server, Settings, Shield, ShieldCheck, ShieldOff, Target, Upload, Wrench } from "lucide-react";
 import chatgptImg from "@/public/chatgpt-icon.png";
 import geminiImg from "@/public/google-gemini-icon.png";
 import deepseekImg from "@/public/deepseek-icon.png";
@@ -454,6 +454,7 @@ export const useCases = [
 export const menuItems = [
   { id: 'menu-item-1', title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { id: 'menu-item-2', title: "Chatbot", href: "/chatbot", icon: Bot },
+  { id: 'menu-item-6', title: "Conversations", href: "/conversations", icon: MessagesSquare },
   { id: 'menu-item-3', title: "Guardrails", href: "/guardrails", icon: ShieldCheck },
   { id: 'menu-item-4', title: "Knowledge Base", href: "/knowledge-base", icon: BookOpen },
   { id: 'menu-item-5', title: "Settings", href: "/settings", icon: Settings },

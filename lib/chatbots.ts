@@ -37,7 +37,15 @@ export function pickConfiguration(c: any) {
         position: POSITIONS.includes(c.position) ? c.position : undefined,
         accentColor: str(c.accentColor, 64),
         headerColor: str(c.headerColor, 64),
+        welcomeMessage: c.welcomeMessage === null ? null : str(c.welcomeMessage, 500),
+        suggestedQuestions: questions(c.suggestedQuestions),
     };
+}
+
+/* Up to 4 non-empty starter questions, 100 chars each. */
+function questions(v: unknown): string[] | undefined {
+    if (!Array.isArray(v)) return undefined;
+    return v.filter((q): q is string => typeof q === "string" && q.trim() !== "").map(q => q.trim().slice(0, 100)).slice(0, 4);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

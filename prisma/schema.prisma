@@ -176,6 +176,9 @@ model Configuration {
   accentColor     String? @default("#667eea")
   headerColor     String? @default("#667eea")
 
+  welcomeMessage     String?  // first message the widget shows
+  suggestedQuestions Json?    // up to 4 starter questions shown as chips
+
   chatbot         Chatbot?
 
   launcher        LauncherConfig?
@@ -191,6 +194,7 @@ model Chatbot {
   systemPrompt  String?
   tone          String  @default("professional")
   enableMemory  Boolean @default(false)
+  saveTranscripts Boolean @default(true) // store question/answer text for the Conversations inbox
 
   workspaceId   String
 
@@ -221,8 +225,7 @@ model ChatbotGuardrail {
 
   @@unique([chatbotId, guardrailId])
 }
-// One row per answered message, used for dashboard stats.
-// Stores counts only (no message text) to keep visitor chats private and storage tiny.
+// One row per answered message: dashboard stats, quality signals and (optionally) the transcript.
 model MessageLog {
   id               String   @id @default(cuid())
 
@@ -236,8 +239,17 @@ model MessageLog {
   promptTokens     Int      @default(0)
   completionTokens Int      @default(0)
 
+  // Quality signals and transcript (text only when the bot's saveTranscripts is on)
+  question         String?
+  answer           String?
+  latencyMs        Int?
+  answered         Boolean  @default(true)  // false when the bot said it didn't know / found nothing relevant
+  sourcesUsed      Int      @default(0)
+  feedback         Int?                       // 1 = helpful, -1 = not helpful (from the visitor)
+
   createdAt        DateTime @default(now())
 
   @@index([workspaceId, createdAt])
   @@index([chatbotId, createdAt])
+  @@index([workspaceId, conversationId])
 }

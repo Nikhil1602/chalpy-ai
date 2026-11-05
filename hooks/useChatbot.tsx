@@ -14,6 +14,7 @@ const formSchema: Partial<Chatbot> = {
     systemPrompt: "You are a helpful AI assistant. Answer questions accurately and helpfully.",
     tone: "professional",
     enableMemory: true,
+    saveTranscripts: true,
     guardrails: defaultGuardrails,
     knowledge: [],
     configuration: defaultTheme,
@@ -150,6 +151,7 @@ export default function useChatbot(workspaceId: string = "") {
             systemPrompt: formData.systemPrompt || '',
             tone: formData.tone || 'professional',
             enableMemory: formData.enableMemory ?? true,
+            saveTranscripts: formData.saveTranscripts ?? true,
             guardrailIds: selectedGuardrailIds || [],
             configuration: formData.configuration as ThemeConfig,
             provider: formData.provider,
@@ -165,9 +167,9 @@ export default function useChatbot(workspaceId: string = "") {
 
     const handleSaveUpdate = async ({ id, selectedGuardrailIds, selectedKnowledgeIds }: { id: string, selectedGuardrailIds: string[], selectedKnowledgeIds: Set<string> }) => {
 
-        const { name, description, role, systemPrompt, tone, enableMemory, configuration, provider, model, apiKey } = formData;
+        const { name, description, role, systemPrompt, tone, enableMemory, saveTranscripts, configuration, provider, model, apiKey } = formData;
 
-        const updated = await updateChatbot(id, { name, description, role, systemPrompt, tone, enableMemory, configuration, provider, model, apiKey }, selectedGuardrailIds, selectedKnowledgeIds);
+        const updated = await updateChatbot(id, { name, description, role, systemPrompt, tone, enableMemory, saveTranscripts, configuration, provider, model, apiKey }, selectedGuardrailIds, selectedKnowledgeIds);
 
         if (updated) {
             showToast('Changes saved successfully!', 'success');

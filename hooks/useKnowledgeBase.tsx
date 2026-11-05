@@ -67,7 +67,7 @@ const useKnowledgeBase = (workspaceId: string = "") => {
 
     };
 
-    const uploadFiles = async (files: File[]) => {
+    const uploadFiles = async (files: File[]): Promise<KnowledgeFile[]> => {
 
         try {
 
@@ -83,11 +83,13 @@ const useKnowledgeBase = (workspaceId: string = "") => {
 
             setKnowledgeFiles(prev => [...resp.data.files, ...prev]);
             showToast(`${files.length} file${files.length > 1 ? 's' : ''} uploaded — indexing in progress`, "success");
+            return resp.data.files as KnowledgeFile[];
 
         } catch (error) {
 
             console.error("Upload error:", error);
             showToast(apiError(error, "File upload failed"), "error");
+            return [];
 
         } finally {
 
@@ -99,9 +101,10 @@ const useKnowledgeBase = (workspaceId: string = "") => {
 
     };
 
-    const handleFiles = (fileList: FileList | null) => {
+    /* Validates, uploads, and resolves to the files that were stored (so callers can select them). */
+    const handleFiles = async (fileList: FileList | null): Promise<KnowledgeFile[]> => {
 
-        if (!fileList || isUploading) return;
+        if (!fileList || isUploading) return [];
         const accepted: File[] = [];
         const errors: string[] = [];
 
@@ -122,7 +125,7 @@ const useKnowledgeBase = (workspaceId: string = "") => {
         });
 
         if (errors.length) showToast(errors.join(' · '), "error");
-        if (accepted.length) uploadFiles(accepted);
+        return accepted.length ? uploadFiles(accepted) : [];
 
     };
 
@@ -191,7 +194,7 @@ const useKnowledgeBase = (workspaceId: string = "") => {
 
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
-        handleFiles(e.dataTransfer.files);
+        return handleFiles(e.dataTransfer.files);
     };
 
     const toggleSelectKnowledgeFile = (id: string) => {

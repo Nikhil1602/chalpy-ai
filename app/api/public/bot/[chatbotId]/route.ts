@@ -14,6 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ chatbot
         select: {
             id: true,
             name: true,
+            saveTranscripts: true,
             configuration: {
                 select: {
                     status: true,
@@ -28,6 +29,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ chatbot
                     position: true,
                     accentColor: true,
                     headerColor: true,
+                    welcomeMessage: true,
+                    suggestedQuestions: true,
                     launcher: {
                         select: { backgroundColor: true, borderRadius: true, padding: true, icon: true, logoUrl: true, size: true },
                     },

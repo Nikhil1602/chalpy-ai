@@ -19,6 +19,7 @@ export type ChatbotForChat = {
     apiKey: string | null;
     tone: string;
     enableMemory: boolean;
+    saveTranscripts: boolean;
     systemPrompt: string | null;
     knowledgeLinks: { fileId: string }[];
     guardrailLinks: { guardrail: { name: string; description: string | null } }[];
@@ -50,14 +51,25 @@ export function sanitizeConversationId(value: unknown): string | null {
     return typeof value === "string" && /^[A-Za-z0-9-]{8,64}$/.test(value) ? value : null;
 }
 
-/* Usage stats for the dashboard. Never blocks or fails the chat. */
-async function logMessage(data: { workspaceId: string; chatbotId: string; source: "widget" | "playground"; conversationId: string | null; promptTokens: number; completionTokens: number }) {
+type LogData = {
+    workspaceId: string; chatbotId: string; source: "widget" | "playground"; conversationId: string | null;
+    promptTokens: number; completionTokens: number;
+    question: string | null; answer: string | null; latencyMs: number; answered: boolean; sourcesUsed: number;
+};
+
+/* Usage + quality record for the dashboard and Conversations inbox. Never blocks or fails the chat. */
+async function logMessage(data: LogData): Promise<string | null> {
     try {
-        await prisma.messageLog.create({ data });
+        const row = await prisma.messageLog.create({ data, select: { id: true } });
+        return row.id;
     } catch (e) {
         console.warn("Could not record message usage:", e instanceof Error ? e.message.split("\n")[0] : e);
+        return null;
     }
 }
+
+/* Replies that admit the bot couldn't help: surfaced to the owner as knowledge gaps. */
+const DIDNT_KNOW = /\b(i (do not|don['’]t) (have|know)|i['’]m (not sure|unable|sorry, but i (don['’]t|do not|can['’]t)))|(can(not|['’]t)|unable to) (find|answer|help with|provide)|not (in|part of|covered (in|by)) (the|my|our) (knowledge|information|documents?|context)|no (relevant )?information (about|on|regarding)|outside (the|my) knowledge/i;
 
 function estimateTokens(text: string) {
     return Math.ceil(text.length / 4);
@@ -91,13 +103,18 @@ export async function handleChat({ chatbot, message, history = [], source, conve
     const tone: Tone = ALLOWED_TONES.includes(chatbot.tone as Tone) ? (chatbot.tone as Tone) : "professional";
     const knowledgeIds = chatbot.knowledgeLinks.map(k => k.fileId);
 
+    const startedAt = Date.now();
+
     /* Retrieve context from the chatbot's knowledge files */
     let context = "";
+    let sourcesUsed = 0;
 
     if (knowledgeIds.length > 0) {
         try {
             const queryVector = await embeddings.embedQuery(message);
             const chunks = await searchChunks(chatbot.workspaceId, knowledgeIds, queryVector, 8);
+            // Passages that are clearly unrelated (cosine distance > 0.65 for bge-small) don't count as sources.
+            sourcesUsed = chunks.filter(c => Number(c.distance) <= 0.65).length;
             context = chunks.map(c => c.content).join("\n\n---\n\n");
         } catch (e) {
             console.error("Knowledge retrieval failed:", e);
@@ -166,18 +183,31 @@ export async function handleChat({ chatbot, message, history = [], source, conve
 
             const promptTokens = estimateTokens(systemPrompt + message + turns.map(t => t.content).join(""));
             const completionTokens = estimateTokens(fullResponse);
+            const latencyMs = Date.now() - startedAt;
+            const answered = Boolean(fullResponse.trim())
+                && !(knowledgeIds.length > 0 && sourcesUsed === 0)
+                && !DIDNT_KNOW.test(fullResponse.slice(0, 400));
+
+            // Log before closing so the client gets the id (used for 👍/👎 feedback).
+            const messageId = fullResponse
+                ? await logMessage({
+                    workspaceId: chatbot.workspaceId, chatbotId: chatbot.id, source, conversationId,
+                    promptTokens, completionTokens, latencyMs, answered, sourcesUsed,
+                    question: chatbot.saveTranscripts ? message.slice(0, MAX_MESSAGE_LENGTH) : null,
+                    answer: chatbot.saveTranscripts ? fullResponse.slice(0, 8000) : null,
+                })
+                : null;
 
             controller.enqueue(encoder.encode(`\n__META__${JSON.stringify({
                 promptTokens,
                 completionTokens,
                 totalTokens: promptTokens + completionTokens,
+                latencyMs,
+                sourcesUsed,
+                messageId,
             })}`));
 
             controller.close();
-
-            if (fullResponse) {
-                await logMessage({ workspaceId: chatbot.workspaceId, chatbotId: chatbot.id, source, conversationId, promptTokens, completionTokens });
-            }
 
         },
     });

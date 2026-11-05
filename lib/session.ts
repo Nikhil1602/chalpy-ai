@@ -20,25 +20,35 @@ export async function getOrCreateWorkspace(userId: string, email?: string | null
 
     if (existing) return existing;
 
-    // The session can outlive the account (e.g. deleted on another device): don't create orphans.
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
-    if (!user) return null;
+    // First visit: the dashboard fires several API calls at once. A per-user advisory lock makes
+    // them queue, so only the first creates the workspace and the rest find it (no duplicates).
+    return prisma.$transaction(async (tx) => {
 
-    const workspaceName = name ? `${name.split(" ")[0]}'s Workspace` : "My Workspace";
+        // $executeRaw: the lock function returns `void`, which $queryRaw can't deserialize.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`workspace:${userId}`}))`;
 
-    // Hand the pre-launch shared data to the configured owner (once).
-    const legacyOwner = process.env.LEGACY_WORKSPACE_OWNER_EMAIL?.trim().toLowerCase();
+        const created = await tx.workspace.findFirst({ where: { ownerId: userId }, orderBy: { createdAt: "asc" } });
+        if (created) return created;
 
-    if (legacyOwner && email && email.toLowerCase() === legacyOwner) {
-        const legacyTaken = await prisma.workspace.findUnique({ where: { id: LEGACY_WORKSPACE_ID } });
-        if (!legacyTaken) {
-            return prisma.workspace.create({
-                data: { id: LEGACY_WORKSPACE_ID, name: workspaceName, ownerId: userId },
-            });
+        // The session can outlive the account (e.g. deleted on another device): don't create orphans.
+        const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
+        if (!user) return null;
+
+        const workspaceName = name ? `${name.split(" ")[0]}'s Workspace` : "My Workspace";
+
+        // Hand the pre-launch shared data to the configured owner (once).
+        const legacyOwner = process.env.LEGACY_WORKSPACE_OWNER_EMAIL?.trim().toLowerCase();
+
+        if (legacyOwner && email && email.toLowerCase() === legacyOwner) {
+            const legacyTaken = await tx.workspace.findUnique({ where: { id: LEGACY_WORKSPACE_ID } });
+            if (!legacyTaken) {
+                return tx.workspace.create({ data: { id: LEGACY_WORKSPACE_ID, name: workspaceName, ownerId: userId } });
+            }
         }
-    }
 
-    return prisma.workspace.create({ data: { name: workspaceName, ownerId: userId } });
+        return tx.workspace.create({ data: { name: workspaceName, ownerId: userId } });
+
+    }, { timeout: 20_000, maxWait: 15_000 });
 
 }
 

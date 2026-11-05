@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     try {
 
         const body = await req.json();
-        const { name, description, role, systemPrompt, tone, enableMemory, provider, model, apiKey, knowledgeIds = [], guardrailIds = [], configuration } = body;
+        const { name, description, role, systemPrompt, tone, enableMemory, saveTranscripts, provider, model, apiKey, knowledgeIds = [], guardrailIds = [], configuration } = body;
 
         if (!name?.trim()) {
             return NextResponse.json({ error: "Name is required" }, { status: 400 });
@@ -44,6 +44,7 @@ export async function POST(req: Request) {
                 systemPrompt,
                 tone: TONES.includes(tone) ? tone : "professional",
                 enableMemory: Boolean(enableMemory),
+                saveTranscripts: saveTranscripts !== false,
                 workspaceId,
                 provider,
                 model,

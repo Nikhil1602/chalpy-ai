@@ -21,7 +21,8 @@ export default function Playground() {
     const { id } = useParams();
     const { fetchBot, getSelectiveFiles } = useWorkspace();
     const [chatbot, setChatbot] = useState<Chatbot | null>(null);
-    const { messages, isMsgLoading, sendMessage, tokens, clearMessages } = useChat(id as string, "playground");
+    const { messages, isMsgLoading, sendMessage, tokens, lastMeta, clearMessages } = useChat(id as string, "playground", chatbot?.configuration?.welcomeMessage);
+    const starters = (chatbot?.configuration?.suggestedQuestions ?? []).filter(q => q.trim());
     const router = useRouter();
 
     const showDevMode = false;
@@ -101,7 +102,7 @@ export default function Playground() {
 
                 {/* Chat Panel */}
                 <Card className='w-full md:w-[60%] h-[70vh] min-h-[420px] md:h-full py-0 overflow-hidden'>
-                    <ChatInterface messages={messages} chatbot={chatbot} isLoading={isMsgLoading} selectedIds={currentKnowledgeIds} onSendMessage={sendMessage} placeholder="Type a message to test your chatbot..." showSources={showDevMode} />
+                    <ChatInterface messages={messages} chatbot={chatbot} isLoading={isMsgLoading} selectedIds={currentKnowledgeIds} onSendMessage={sendMessage} placeholder="Type a message to test your chatbot..." showSources={showDevMode} starters={starters} />
                 </Card>
 
                 {/* Developer Panel */}
@@ -189,9 +190,21 @@ export default function Playground() {
                     {tokens && (
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Tokens used</CardTitle>
+                                <CardTitle className="text-base">Last answer</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-3 text-sm">
+                                <div className="flex justify-between">
+                                    <span className="text-foreground">Response time</span>
+                                    <span className="bg-muted px-2 font-medium rounded-full text-foreground tabular-nums">
+                                        {lastMeta?.latencyMs !== undefined ? `${(lastMeta.latencyMs / 1000).toFixed(1)}s` : "-"}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-foreground">Document passages used</span>
+                                    <span className="bg-muted px-2 font-medium rounded-full text-foreground tabular-nums">
+                                        {lastMeta?.sourcesUsed ?? "-"}
+                                    </span>
+                                </div>
                                 <div className="flex justify-between">
                                     <span className="text-foreground">Prompt Tokens</span>
                                     <span className="bg-muted px-2 font-medium rounded-full text-foreground">

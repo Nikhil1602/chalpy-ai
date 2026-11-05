@@ -36,6 +36,10 @@ export interface ThemeConfig {
     accentColor: string;
     headerColor: string;
     launcher: LauncherConfig;
+    /** First message shown in the widget */
+    welcomeMessage?: string | null;
+    /** Up to 4 starter questions shown as chips */
+    suggestedQuestions?: string[] | null;
 };
 
 export type AIProvider = 'chatgpt' | 'claude' | 'meta' | 'groq' | 'mistral' | 'gemini' | 'deepseek';
@@ -72,6 +76,8 @@ export interface Chatbot {
     apiKey: string;
     /** true when an encrypted key is stored server-side (the key itself is never sent to the browser) */
     hasApiKey?: boolean;
+    /** store question/answer text for the Conversations inbox */
+    saveTranscripts?: boolean;
     /** e.g. "••••abcd" */
     apiKeyPreview?: string | null;
     model: string;
@@ -95,6 +101,11 @@ export interface Message {
     metadata?: {
         sources?: string[];
         tokensUsed?: number;
+        /** server log id, used to send 👍/👎 feedback */
+        messageId?: string | null;
+        latencyMs?: number;
+        sourcesUsed?: number;
+        feedback?: 1 | -1 | null;
     };
 };
 
@@ -181,6 +192,16 @@ export interface DashboardStats {
         daily: { date: string; messages: number; conversations: number }[];
         perBot: Record<string, number>;
     };
+    quality: {
+        rated: number;
+        helpful: number;
+        notHelpful: number;
+        satisfaction: number | null;
+        answerRate: number | null;
+        avgLatencyMs: number | null;
+        unanswered: number;
+        gaps: { question: string; count: number; lastAt: string }[];
+    };
 }
 
 export interface ChatPreviewProps {
@@ -239,6 +260,8 @@ export interface ChatInterfaceProps {
     onSendMessage: (message: string) => void;
     placeholder?: string;
     showSources?: boolean;
+    /** starter questions shown before the first message */
+    starters?: string[];
 }
 
 
@@ -272,7 +295,7 @@ export interface WorkspaceContextType {
     isGuardrailSaving: boolean;
     guardrails: [] | GuardrailRule[];
     getAllGuardrails: () => Promise<void>;
-    addGuardrail: (rule: Omit<GuardrailRule, "id" | "enabled">) => Promise<boolean>;
+    addGuardrail: (rule: Omit<GuardrailRule, "id" | "enabled">) => Promise<GuardrailRule | null>;
     updateGuardrail: (id: string, updates: Partial<GuardrailRule>) => Promise<boolean>;
     deleteGuardrail: (id: string) => Promise<boolean>;
     chatbots: Chatbot[];
@@ -298,8 +321,8 @@ export interface WorkspaceContextType {
     selectedKnowledgeIds: Set<string>;
     toggleSelectKnowledgeFile: (id: string) => void;
     getFileIcon: (type: string) => React.JSX.Element;
-    handleFiles: (fileList: FileList | null) => void;
-    handleDrop: (e: React.DragEvent) => void;
+    handleFiles: (fileList: FileList | null) => Promise<KnowledgeFile[]>;
+    handleDrop: (e: React.DragEvent) => Promise<KnowledgeFile[]>;
     removeFile: (id: string) => Promise<void>;
     removeSelectedFile: () => Promise<void>;
     loadFiles: (silent?: boolean) => Promise<void>;

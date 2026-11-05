@@ -36,18 +36,18 @@ const useGuardrails = (workspaceId: string = "") => {
 
     /* Each mutation resolves to true on success so the UI can close dialogs only when it worked. */
 
-    const addGuardrail = async (rule: Omit<GuardrailRule, 'id' | 'enabled'>) => {
+    const addGuardrail = async (rule: Omit<GuardrailRule, 'id' | 'enabled'>): Promise<GuardrailRule | null> => {
 
         try {
             setGuardrailSaving(true);
             const resp = await axios.post(`/api/guardrails`, { name: rule.name, description: rule.description });
             setGuardrails(prev => [resp.data, ...prev]);
             showToast("Guardrail created", "success");
-            return true;
+            return resp.data as GuardrailRule;
         } catch (err) {
             console.error(err);
             showToast(apiError(err, "Unable to create guardrail"), "error");
-            return false;
+            return null;
         } finally {
             setGuardrailSaving(false);
         }

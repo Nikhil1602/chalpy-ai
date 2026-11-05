@@ -6,44 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { formatSize, getFileExt } from '@/lib/constants';
-import { AlertCircle, CheckCircle2, LoaderCircle, RotateCw, Trash2, Upload, X } from 'lucide-react';
+import { LoaderCircle, Trash2, Upload, X } from 'lucide-react';
 import { Ref } from 'react';
 import { useWorkspace } from '@/store/WorkspaceContext';
 import { motion } from 'motion/react';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { KnowledgeFile } from '@/types';
-
-function StatusBadge({ file, retrying, onRetry }: { file: KnowledgeFile; retrying: boolean; onRetry: () => void }) {
-
-    if (file.status === 'processing' || retrying) {
-        return (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                <LoaderCircle className="h-3 w-3 animate-spin" /> Indexing
-            </span>
-        );
-    }
-
-    if (file.status === 'failed') {
-        return (
-            <span className="inline-flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:text-red-400">
-                    <AlertCircle className="h-3 w-3" /> Failed
-                </span>
-                <button onClick={onRetry} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-orange-600 dark:text-orange-400 hover:bg-orange-500/10 cursor-pointer" aria-label={`Retry indexing ${file.name}`}>
-                    <RotateCw className="h-3 w-3" /> Retry
-                </button>
-            </span>
-        );
-    }
-
-    return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="h-3 w-3" /> Ready
-        </span>
-    );
-
-}
+import { FileStatusBadge } from '@/components/knowledge/FileStatusBadge';
 
 const KnowledgeBase = () => {
 
@@ -134,7 +103,7 @@ const KnowledgeBase = () => {
                                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                                             <span>{formatSize(file.size)}</span>
                                             <span className="uppercase">{getFileExt(file.name)}</span>
-                                            <StatusBadge file={file} retrying={retryingIds.has(file.id)} onRetry={() => retryFile(file.id)} />
+                                            <FileStatusBadge file={file} retrying={retryingIds.has(file.id)} onRetry={() => retryFile(file.id)} />
                                         </div>
                                     </div>
                                     <Button variant="ghost" size="icon" aria-label={`Delete ${file.name}`} className="h-9 w-9 shrink-0 text-muted-foreground hover:text-red-500 cursor-pointer" onClick={() => setConfirm({ ids: [file.id], label: `"${file.name}"` })}>

@@ -5,25 +5,29 @@ const nextConfig: NextConfig = {
   // Native ONNX runtime for local embeddings must stay a real node_modules package (not bundled).
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "sharp"],
 
-  // Ship only the Linux x64 ONNX binaries to Vercel. All platforms together are ~290MB,
-  // over Vercel's 250MB function limit; Linux x64 alone is ~45MB.
+  // Keep functions under Vercel's 250MB limit. onnxruntime-node ships binaries for every
+  // platform (~290MB), and on Linux x64 its install script also downloads NVIDIA CUDA/TensorRT
+  // GPU libraries (hundreds of MB) that Vercel's CPU-only functions can never use.
+  // ("/*" matches every route: Next matches these keys with picomatch `contains: true`.)
   outputFileTracingExcludes: {
     "/*": [
       "node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
       "node_modules/onnxruntime-node/bin/napi-v*/win32/**",
       "node_modules/onnxruntime-node/bin/napi-v*/linux/arm64/**",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_*",
       "node_modules/onnxruntime-web/**",
+      "node_modules/.prisma/client/*.tmp*",
     ],
   },
 
   // onnxruntime-node picks its binary by platform at runtime, which the file tracer can't follow.
-  // Explicitly ship the Linux x64 binary with the routes that compute embeddings.
-  outputFileTracingIncludes: {
-    "/api/upload": ["node_modules/onnxruntime-node/bin/napi-v*/linux/x64/**"],
-    "/api/index-document": ["node_modules/onnxruntime-node/bin/napi-v*/linux/x64/**"],
-    "/api/chat": ["node_modules/onnxruntime-node/bin/napi-v*/linux/x64/**"],
-    "/api/public/chat/**": ["node_modules/onnxruntime-node/bin/napi-v*/linux/x64/**"],
-  },
+  // Ship exactly the two CPU files it needs (~45MB) with the routes that compute embeddings.
+  outputFileTracingIncludes: Object.fromEntries(
+    ["/api/upload", "/api/index-document", "/api/chat", "/api/public/chat/**"].map(route => [route, [
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/onnxruntime_binding.node",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime.so*",
+    ]]),
+  ),
 
   async headers() {
     return [

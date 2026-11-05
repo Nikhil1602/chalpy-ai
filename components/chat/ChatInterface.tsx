@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { ChatInterfaceProps } from '@/types';
 import { MarkdownRenderer } from '@/components/chatbot/MarkdownRenderer';
 
-export function ChatInterface({ messages, isLoading, onSendMessage, placeholder = 'Type your message...' }: ChatInterfaceProps) {
+export function ChatInterface({ messages, isLoading, onSendMessage, placeholder = 'Type your message...', starters = [] }: ChatInterfaceProps) {
 
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -99,6 +99,16 @@ export function ChatInterface({ messages, isLoading, onSendMessage, placeholder 
                             </div>
                         </div>
                     </motion.div>
+                )}
+                {starters.length > 0 && messages.length === 1 && !isLoading && (
+                    <div className="flex flex-wrap gap-2 pl-11" aria-label="Suggested questions">
+                        {starters.map((q) => (
+                            <button key={q} type="button" onClick={() => onSendMessage(q)}
+                                className="cursor-pointer rounded-full border border-orange-500/40 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400 transition-colors hover:bg-orange-500/10">
+                                {q}
+                            </button>
+                        ))}
+                    </div>
                 )}
                 <div ref={messagesEndRef} />
             </div>

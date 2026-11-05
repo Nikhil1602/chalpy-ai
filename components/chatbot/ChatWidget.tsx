@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Send, Bot, X, MessageSquare, Sparkles, Headphones, HelpCircle, WifiOff } from "lucide-react";
+import { Send, Bot, X, MessageSquare, Sparkles, Headphones, HelpCircle, WifiOff, ThumbsUp, ThumbsDown } from "lucide-react";
 import { ChatbotPosition, LauncherIcon } from "@/types";
 import { useChat } from "@/hooks";
 import { MarkdownRenderer } from "./MarkdownRenderer";
@@ -13,6 +13,7 @@ import { defaultLauncher, defaultTheme, fonts, isValidColor } from "@/lib/consta
 type PublicBot = {
     id: string;
     name: string;
+    saveTranscripts?: boolean;
     configuration: Record<string, unknown> & { launcher?: Record<string, unknown> | null } | null;
 };
 
@@ -63,7 +64,8 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
     const [embedded] = useState(() => (isBrowser ? window.self !== window.top : true));
     const [compact, setCompact] = useState(() => (isBrowser ? window.innerWidth < 480 : false));
     const [online, setOnline] = useState(() => (isBrowser ? navigator.onLine : true));
-    const { messages, isMsgLoading, sendMessage } = useChat(chatbotId, "public");
+    const welcome = typeof bot?.configuration?.welcomeMessage === "string" ? bot.configuration.welcomeMessage : null;
+    const { messages, isMsgLoading, sendMessage, sendFeedback } = useChat(chatbotId, "public", welcome);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -175,6 +177,10 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
     const bubbleBg = light ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.10)";
     const lineColor = light ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.15)";
     const logoUrl = typeof config.logoUrl === "string" ? config.logoUrl : "";
+    const starters = Array.isArray(config.suggestedQuestions)
+        ? (config.suggestedQuestions as unknown[]).filter((q): q is string => typeof q === "string" && q.trim() !== "").slice(0, 4)
+        : [];
+    const showStarters = starters.length > 0 && messages.length === 1 && !isMsgLoading;
 
     const launcher = {
         bg: color(launcherConfig.backgroundColor, defaultLauncher.backgroundColor),
@@ -269,12 +275,42 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
                         {/* Messages */}
                         <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-2.5" aria-live="polite">
                             {messages.map((msg) => (
-                                <motion.div key={msg.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                                <motion.div key={msg.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
                                     <div className="max-w-[85%] px-3 py-2 text-sm leading-relaxed break-words" style={{ borderRadius: Math.max(8, radius * 0.75), backgroundColor: msg.role === "user" ? accent : bubbleBg, color: msg.role === "user" ? "#ffffff" : text }}>
                                         <MarkdownRenderer content={msg.content} />
                                     </div>
+                                    {/* Was this helpful? (answers only) */}
+                                    {msg.role === "assistant" && msg.metadata?.messageId && (
+                                        <div className="mt-1 flex items-center gap-0.5" role="group" aria-label="Rate this answer">
+                                            {([1, -1] as const).map((v) => {
+                                                const active = msg.metadata?.feedback === v;
+                                                const Icon = v === 1 ? ThumbsUp : ThumbsDown;
+                                                return (
+                                                    <button key={v} type="button" aria-label={v === 1 ? "Helpful" : "Not helpful"} aria-pressed={active}
+                                                        onClick={() => sendFeedback(msg.id, v)}
+                                                        className="h-7 w-7 cursor-pointer rounded-full flex items-center justify-center transition-opacity hover:opacity-100"
+                                                        style={{ color: active ? accent : text, opacity: active ? 1 : 0.45 }}>
+                                                        <Icon className="h-3.5 w-3.5" fill={active ? "currentColor" : "none"} />
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
                                 </motion.div>
                             ))}
+
+                            {/* Starter questions: one tap to begin */}
+                            {showStarters && online && (
+                                <div className="flex flex-wrap gap-2 pt-1" aria-label="Suggested questions">
+                                    {starters.map((q) => (
+                                        <button key={q} type="button" onClick={() => sendMessage(q)}
+                                            className="cursor-pointer rounded-full border px-3 py-1.5 text-left text-sm transition-colors hover:opacity-90"
+                                            style={{ borderColor: accent, color: accent, backgroundColor: light ? "rgba(255,255,255,0.6)" : "transparent" }}>
+                                            {q}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
 
                             {isMsgLoading && messages[messages.length - 1]?.role === "user" && (
                                 <div className="flex gap-1 px-3 py-3 w-fit" style={{ borderRadius: Math.max(8, radius * 0.75), backgroundColor: bubbleBg }} aria-label="Assistant is typing">
@@ -312,9 +348,10 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
                             </button>
                         </form>
 
-                        <a href="/" target="_blank" rel="noopener noreferrer" className="block text-center text-[11px] pb-1.5 opacity-50 hover:opacity-80 shrink-0" style={{ color: text }}>
-                            Powered by Chalpy AI
-                        </a>
+                        <p className="text-center text-[11px] pb-1.5 shrink-0" style={{ color: text }}>
+                            {bot.saveTranscripts !== false && <span className="opacity-50">Chats may be saved to improve answers · </span>}
+                            <a href="/" target="_blank" rel="noopener noreferrer" className="opacity-50 hover:opacity-80">Powered by Chalpy AI</a>
+                        </p>
 
                     </motion.div>
                 )}

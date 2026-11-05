@@ -74,9 +74,9 @@ export function ChatbotCard({ deleteChatbot, chatbot, index, messages7d }: Chatb
                         <Badge variant="outline" className={cn('capitalize', toneColors[chatbot.tone] ?? 'border-border')}>{chatbot.tone}</Badge>
                         {chatbot.enableMemory && <Badge className='border-orange-500/60' variant="outline">Memory</Badge>}
                         {messages7d !== undefined && (
-                            <span className="ml-auto text-xs text-muted-foreground tabular-nums" title="Messages answered in the last 7 days">
+                            <Link href={`/conversations?botId=${chatbot.id}`} className="ml-auto text-xs text-muted-foreground tabular-nums hover:text-orange-600 dark:hover:text-orange-400 hover:underline" title="Messages answered in the last 7 days · open conversations">
                                 {messages7d.toLocaleString()} msg{messages7d === 1 ? '' : 's'} · 7d
-                            </span>
+                            </Link>
                         )}
                     </div>
 

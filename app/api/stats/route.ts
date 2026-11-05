@@ -46,6 +46,16 @@ export async function GET() {
             perBot: {} as Record<string, number>,
         };
 
+        // Answer quality over the last 7 days + recurring questions the bot couldn't answer (30 days).
+        let quality = {
+            rated: 0, helpful: 0, notHelpful: 0,
+            satisfaction: null as number | null,   // % helpful of rated answers
+            answerRate: null as number | null,     // % of answers that weren't "I don't know"
+            avgLatencyMs: null as number | null,
+            unanswered: 0,
+            gaps: [] as { question: string; count: number; lastAt: string }[],
+        };
+
         try {
 
             const [thisWeek, prevWeek, rows, perBot] = await Promise.all([
@@ -86,6 +96,42 @@ export async function GET() {
                 .filter(r => new Date(r.day).getTime() < weekStart.getTime())
                 .reduce((n, r) => n + Number(r.conversations), 0);
 
+            // Keep the free database tier small: usage older than 90 days is dropped.
+            prisma.messageLog.deleteMany({ where: { workspaceId, createdAt: { lt: new Date(today.getTime() - 90 * DAY) } } }).catch(() => { });
+
+            const [helpful, notHelpful, unanswered, latency, gapRows] = await Promise.all([
+                prisma.messageLog.count({ where: { workspaceId, createdAt: { gte: weekStart }, feedback: 1 } }),
+                prisma.messageLog.count({ where: { workspaceId, createdAt: { gte: weekStart }, feedback: -1 } }),
+                prisma.messageLog.count({ where: { workspaceId, createdAt: { gte: weekStart }, answered: false } }),
+                prisma.messageLog.aggregate({ where: { workspaceId, createdAt: { gte: weekStart }, latencyMs: { not: null } }, _avg: { latencyMs: true } }),
+                prisma.messageLog.findMany({
+                    where: { workspaceId, answered: false, question: { not: null }, createdAt: { gte: new Date(today.getTime() - 30 * DAY) } },
+                    orderBy: { createdAt: "desc" },
+                    take: 200,
+                    select: { question: true, createdAt: true },
+                }),
+            ]);
+
+            // Group near-identical questions ("What's your phone number?" == "whats your phone number").
+            const byKey = new Map<string, { question: string; count: number; lastAt: string }>();
+            for (const g of gapRows) {
+                const key = (g.question ?? "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+                if (!key) continue;
+                const hit = byKey.get(key);
+                if (hit) hit.count += 1;
+                else byKey.set(key, { question: g.question!.slice(0, 200), count: 1, lastAt: g.createdAt.toISOString() });
+            }
+
+            const rated = helpful + notHelpful;
+            quality = {
+                rated, helpful, notHelpful,
+                satisfaction: rated ? Math.round((helpful / rated) * 100) : null,
+                answerRate: thisWeek._count ? Math.round(((thisWeek._count - unanswered) / thisWeek._count) * 100) : null,
+                avgLatencyMs: latency._avg.latencyMs !== null ? Math.round(latency._avg.latencyMs) : null,
+                unanswered,
+                gaps: [...byKey.values()].sort((a, b) => b.count - a.count || b.lastAt.localeCompare(a.lastAt)).slice(0, 6),
+            };
+
             usage = {
                 available: true,
                 messages: thisWeek._count,
@@ -106,7 +152,7 @@ export async function GET() {
             }));
         }
 
-        return NextResponse.json({ totals, usage }, { headers: { "Cache-Control": "no-store" } });
+        return NextResponse.json({ totals, usage, quality }, { headers: { "Cache-Control": "no-store" } });
 
     } catch (error) {
 

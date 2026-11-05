@@ -73,7 +73,14 @@ const useStepper = ({ isNew, formData, initialStep = 0 }: { isNew: boolean, form
 
     };
 
-    return { steps, goNext, goPrev, handleStepClick, currentStep, completedSteps }
+    /* Jump to a step restored from a draft; earlier steps count as done. */
+    const restoreStep = (step: number) => {
+        const target = Math.max(0, Math.min(step, steps.length - 1));
+        setCurrentStep(target);
+        setCompletedSteps(prev => new Set([...prev, ...Array.from({ length: target }, (_, i) => i)]));
+    };
+
+    return { steps, goNext, goPrev, handleStepClick, restoreStep, currentStep, completedSteps }
 
 }
 

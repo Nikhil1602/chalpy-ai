@@ -1,16 +1,19 @@
 "use client";
 
 import { Message } from '@/types';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const META_MARKER = "\n__META__";
 
 type TokenUsage = { promptTokens: number; completionTokens: number; totalTokens: number };
+type Meta = TokenUsage & { latencyMs?: number; sourcesUsed?: number; messageId?: string | null };
 
-const greeting = (): Message => ({
+export const DEFAULT_WELCOME = 'Hi there! 👋 How can I help you today?';
+
+const greeting = (text?: string | null): Message => ({
     id: `msg-greeting`,
     role: 'assistant',
-    content: 'Hi there! 👋 How can I help you today?',
+    content: text?.trim() || DEFAULT_WELCOME,
     timestamp: new Date(),
 });
 
@@ -23,9 +26,12 @@ const nextId = () => `msg-${Date.now()}-${idCounter++}`;
   mode "playground": signed-in owner → POST /api/chat (uses the saved bot config)
   mode "public":     embedded widget  → POST /api/public/chat/:id
 */
-const useChat = (chatbotId: string, mode: "playground" | "public" = "playground") => {
+const useChat = (chatbotId: string, mode: "playground" | "public" = "playground", welcomeMessage?: string | null) => {
 
-    const [messages, setMessages] = useState<Message[]>(() => [greeting()]);
+    // Only real turns live in state; the greeting is derived, so a welcome message that loads later just appears.
+    const [conversation, setMessages] = useState<Message[]>([]);
+    const messages = useMemo(() => [greeting(welcomeMessage), ...conversation], [welcomeMessage, conversation]);
+    const [lastMeta, setLastMeta] = useState<Meta | null>(null);
     const [isMsgLoading, setIsMsgLoading] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
     const [tokens, setTokens] = useState<TokenUsage | null>(null);
@@ -33,8 +39,8 @@ const useChat = (chatbotId: string, mode: "playground" | "public" = "playground"
     // Always read the latest messages without re-creating sendMessage.
     // Random id for this conversation (resets with "Reset"); used only to count conversations.
     const conversationIdRef = useRef<string>(newConversationId());
-    const messagesRef = useRef(messages);
-    useEffect(() => { messagesRef.current = messages; }, [messages]);
+    const messagesRef = useRef(conversation);
+    useEffect(() => { messagesRef.current = conversation; }, [conversation]);
     const inFlight = useRef(false);
 
     const sendMessage = useCallback(async (content: string) => {
@@ -105,7 +111,14 @@ const useChat = (chatbotId: string, mode: "playground" | "public" = "playground"
             updateAssistant(finalText || "_No response._");
 
             if (markerAt >= 0) {
-                try { setTokens(JSON.parse(buffer.slice(markerAt + META_MARKER.length))); } catch { /* ignore */ }
+                try {
+                    const meta: Meta = JSON.parse(buffer.slice(markerAt + META_MARKER.length));
+                    setTokens({ promptTokens: meta.promptTokens, completionTokens: meta.completionTokens, totalTokens: meta.totalTokens });
+                    setLastMeta(meta);
+                    setMessages(prev => prev.map(m => (m.id === assistantId
+                        ? { ...m, metadata: { ...m.metadata, messageId: meta.messageId ?? null, latencyMs: meta.latencyMs, sourcesUsed: meta.sourcesUsed } }
+                        : m)));
+                } catch { /* ignore */ }
             }
 
         } catch (err) {
@@ -124,14 +137,31 @@ const useChat = (chatbotId: string, mode: "playground" | "public" = "playground"
 
     }, [chatbotId, mode]);
 
+    /* 👍 / 👎 on an answer; clicking the same thumb again clears it. */
+    const sendFeedback = useCallback(async (localId: string, value: 1 | -1) => {
+        const msg = messagesRef.current.find(m => m.id === localId);
+        const serverId = msg?.metadata?.messageId;
+        if (!msg || !serverId) return;
+        const next = msg.metadata?.feedback === value ? null : value;
+        setMessages(prev => prev.map(m => (m.id === localId ? { ...m, metadata: { ...m.metadata, feedback: next } } : m)));
+        try {
+            await fetch('/api/public/feedback', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messageId: serverId, value: next ?? 0 }),
+            });
+        } catch { /* best effort */ }
+    }, []);
+
     const clearMessages = useCallback(() => {
         conversationIdRef.current = newConversationId();
-        setMessages([greeting()]);
+        setMessages([]);
         setTokens(null);
+        setLastMeta(null);
         setError(null);
     }, []);
 
-    return { messages, isMsgLoading, tokens, error, sendMessage, sendMessageEmbed: sendMessage, clearMessages };
+    return { messages, isMsgLoading, tokens, lastMeta, error, sendMessage, sendMessageEmbed: sendMessage, sendFeedback, clearMessages };
 
 }
 

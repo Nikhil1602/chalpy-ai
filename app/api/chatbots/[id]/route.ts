@@ -58,7 +58,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 
         const { id } = await params;
         const body = await req.json();
-        const { name, description, role, systemPrompt, tone, enableMemory, knowledgeIds = [], guardrailIds = [], configuration } = body;
+        const { name, description, role, systemPrompt, tone, enableMemory, saveTranscripts, knowledgeIds = [], guardrailIds = [], configuration } = body;
 
         // Accept both the flat shape the UI sends and the legacy nested `aiModel` shape.
         const provider = body.provider ?? body.aiModel?.provider;
@@ -124,6 +124,7 @@ export async function PUT(req: Request, { params }: Ctx) {
                     systemPrompt,
                     tone: TONES.includes(tone) ? tone : undefined,
                     enableMemory: typeof enableMemory === "boolean" ? enableMemory : undefined,
+                    saveTranscripts: typeof saveTranscripts === "boolean" ? saveTranscripts : undefined,
                     provider,
                     model,
                     apiKey: apiKey ? encryptSecret(apiKey) : undefined, // blank = keep saved key

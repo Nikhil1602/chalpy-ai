@@ -74,19 +74,21 @@ export function ChatPreview({ theme, botName }: ChatPreviewProps) {
 
                         {/* Messages */}
                         <div className="flex-1 p-2.5 sm:p-3 space-y-2.5 overflow-y-auto" style={{ backgroundColor: theme.backgroundColor, color: theme.textColor }}>
-                            {sampleMessages.map((msg, i) => (
+                            {[{ role: 'assistant' as const, text: theme.welcomeMessage?.trim() || sampleMessages[0].text }, ...((theme.suggestedQuestions ?? []).some(q => q.trim()) ? [] : sampleMessages.slice(1))].map((msg, i) => (
                                 <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.15 }} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                                     <div className="max-w-[80%] px-2.5 py-1.5 sm:px-3 sm:py-2 text-[11px] sm:text-xs leading-relaxed" style={{ borderRadius: theme.borderRadius * 0.75, backgroundColor: msg.role === 'user' ? theme.accentColor : (theme.backgroundColor === '#ffffff' ? '#f3f4f6' : 'rgba(255,255,255,0.1)'), color: msg.role === 'user' ? '#ffffff' : theme.textColor }}>
                                         {msg.text}
                                     </div>
                                 </motion.div>
                             ))}
-                            {/* Typing indicator */}
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="flex gap-1 px-3 py-2 w-fit" style={{ borderRadius: theme.borderRadius * 0.75, backgroundColor: theme.backgroundColor === '#ffffff' ? '#f3f4f6' : 'rgba(255,255,255,0.1)' }}>
-                                {[0, 1, 2].map((i) => (
-                                    <motion.span key={i} className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: theme.accentColor }} animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.8, delay: i * 0.15 }} />
-                                ))}
-                            </motion.div>
+                            {/* Starter questions, as visitors will see them */}
+                            {(theme.suggestedQuestions ?? []).filter(q => q.trim()).length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {(theme.suggestedQuestions ?? []).filter(q => q.trim()).map((q) => (
+                                        <span key={q} className="rounded-full border px-2.5 py-1 text-[10px] sm:text-[11px]" style={{ borderColor: theme.accentColor, color: theme.accentColor }}>{q}</span>
+                                    ))}
+                                </div>
+                            )}
                         </div>
 
                         {/* Input */}

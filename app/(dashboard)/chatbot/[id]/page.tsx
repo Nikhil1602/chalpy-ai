@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useSyncExternalStore } from 'react';
-import { ArrowLeft, Save, Shield, Palette, ChevronLeft, ChevronRight, Clipboard, Play, FlaskConical, Settings, ExternalLink, TriangleAlert, ArrowUpRight, Info, LoaderCircle, CheckCircle2 } from 'lucide-react';
+import { useState, useEffect, useSyncExternalStore, useMemo } from 'react';
+import { ArrowLeft, Save, Palette, ChevronLeft, ChevronRight, Clipboard, Play, FlaskConical, TriangleAlert, Info, LoaderCircle, CheckCircle2, History, CloudUpload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,16 +16,37 @@ import { StepIndicator } from '@/components/chatbot/StepIndicator';
 import { ThemeCustomizer } from '@/components/chatbot/ThemeCustomizer';
 import { AIModelStep } from '@/components/chatbot/AIModelStep';
 import { SystemPromptStep } from '@/components/chatbot/SystemPromptStep';
+import { GuardrailsStep } from '@/components/chatbot/steps/GuardrailsStep';
+import { KnowledgeStep } from '@/components/chatbot/steps/KnowledgeStep';
+import { ConversationStarters } from '@/components/chatbot/steps/ConversationStarters';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useStepper, useToast } from '@/hooks';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
+import useBuilderDraft, { timeAgo } from '@/hooks/useBuilderDraft';
 import { SidebarContainer } from '@/components/layout';
-import { defaultTheme, formatSize, getFileExt, tones } from '@/lib/constants';
+import { defaultTheme, tones } from '@/lib/constants';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const noopSubscribe = () => () => { };
+
+/* Everything the builder edits, minus secrets (the API key is never written to drafts). */
+type DraftSnapshot = {
+  form: Pick<Chatbot, 'name' | 'description' | 'role' | 'systemPrompt' | 'tone' | 'enableMemory' | 'saveTranscripts' | 'provider' | 'model' | 'configuration'>;
+  guardrailIds: string[];
+  knowledgeIds: string[];
+};
+
+function toSnapshot(form: Partial<Chatbot>, guardrailIds: string[], knowledgeIds: Iterable<string>): DraftSnapshot {
+  return {
+    form: {
+      name: form.name ?? '', description: form.description ?? '', role: form.role ?? '', systemPrompt: form.systemPrompt ?? '',
+      tone: form.tone ?? 'professional', enableMemory: form.enableMemory ?? true, saveTranscripts: form.saveTranscripts ?? true,
+      provider: form.provider ?? 'groq', model: form.model ?? '', configuration: form.configuration ?? defaultTheme,
+    },
+    guardrailIds: [...guardrailIds].sort(),
+    knowledgeIds: [...knowledgeIds].sort(),
+  };
+}
 
 export default function ChatbotEditor() {
 
@@ -33,7 +54,7 @@ export default function ChatbotEditor() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const { guardrails, isChatbotsLoading, isSaving, fetchBot, resetForm, knowledgeFiles, formData, handleSaveAdd, handleSaveUpdate, setFormData, getFileIcon } = useWorkspace();
+  const { guardrails, addGuardrail, isChatbotsLoading, isSaving, fetchBot, resetForm, formData, handleSaveAdd, handleSaveUpdate, setFormData } = useWorkspace();
   const isNew = id === 'new';
 
   // Embed snippet points at whichever deployment the owner is using.
@@ -44,30 +65,57 @@ export default function ChatbotEditor() {
 
   const [selectedGuardrailIds, setSelectedGuardrailIds] = useState<string[]>([]);
   const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState<Set<string>>(new Set([]));
+  const [ready, setReady] = useState(false);
+  const [restoredAt, setRestoredAt] = useState<number | null>(null);
 
   const { showToast } = useToast();
+  const { steps, currentStep, completedSteps, goNext, goPrev, handleStepClick, restoreStep } = useStepper({ isNew, formData, initialStep: !isNew && searchParams.get('step') === 'deploy' ? 5 : 0 });
 
-  useEffect(() => {
+  /* ---------- autosaved draft ---------- */
+  const snapshot = useMemo(() => ({ ...toSnapshot(formData, selectedGuardrailIds, selectedKnowledgeIds), step: currentStep }), [formData, selectedGuardrailIds, selectedKnowledgeIds, currentStep]);
+  const draft = useBuilderDraft(`chalpy:draft:${id}`, { ready, snapshot });
 
+  const applyDraft = () => {
+    const saved = draft.read();
+    if (!saved?.form) return;
+    setFormData(prev => ({ ...prev, ...saved.form }));
+    setSelectedGuardrailIds(saved.guardrailIds ?? []);
+    setSelectedKnowledgeIds(new Set(saved.knowledgeIds ?? []));
+    if (typeof (saved as { step?: number }).step === 'number') restoreStep((saved as { step?: number }).step!);
+    setRestoredAt(saved.savedAt);
+  };
+
+  const load = () => {
+    setReady(false);
     if (isNew) {
       resetForm();
+      setSelectedGuardrailIds([]);
+      setSelectedKnowledgeIds(new Set());
+      applyDraft();
+      setReady(true);
       return;
-    };
-
-    const fetchChatBot = async () => {
-
-      fetchBot(id as string, (data) => {
-        setSelectedGuardrailIds(data.guardrails?.filter((g) => g.enabled).map((g) => g.id) || []);
-        setSelectedKnowledgeIds(new Set(data.knowledge?.filter((k) => k.enabled).map((k) => k.id) || []));
-      });
-
     }
+    fetchBot(id as string, (data) => {
+      setSelectedGuardrailIds(data.guardrails?.filter((g) => g.enabled).map((g) => g.id) || []);
+      setSelectedKnowledgeIds(new Set(data.knowledge?.filter((k) => k.enabled).map((k) => k.id) || []));
+      applyDraft();
+      setReady(true);
+    });
+  };
 
-    fetchChatBot();
-
+  // Load the bot (or a blank form), then layer any unsaved draft on top. Runs after mount
+  // because drafts live in localStorage, which only exists in the browser.
+  useEffect(() => {
+    queueMicrotask(load);
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { steps, currentStep, completedSteps, goNext, goPrev, handleStepClick } = useStepper({ isNew, formData, initialStep: !isNew && searchParams.get('step') === 'deploy' ? 5 : 0 });
+  const discardDraft = () => {
+    draft.clear();
+    setRestoredAt(null);
+    if (isNew) restoreStep(0);
+    load();
+    showToast('Unsaved changes discarded', 'info');
+  };
 
   const handleSave = async () => {
 
@@ -76,35 +124,26 @@ export default function ChatbotEditor() {
     if (isNew) {
       const created = await handleSaveAdd({ selectedGuardrailIds, selectedKnowledgeIds });
       // Land on the new bot's Deploy step so the real embed code is right there.
-      if (created) router.replace(`/chatbot/${created.id}?step=deploy`);
+      if (created) { draft.clear(); router.replace(`/chatbot/${created.id}?step=deploy`); }
       return;
     }
 
     // Stay on the page (with the user's input intact) if the save failed.
     const saved = await handleSaveUpdate({ selectedGuardrailIds, selectedKnowledgeIds, id: id as string });
-    if (saved) router.push(`/chatbot`);
+    if (saved) { draft.clear(); router.push(`/chatbot`); }
 
   };
 
-  const toggleGuardrail = (id: string) => {
-    setSelectedGuardrailIds(selectedGuardrailIds.includes(id) ? selectedGuardrailIds.filter((gid) => gid !== id) : [...selectedGuardrailIds, id]);
+  const toggleGuardrail = (gid: string) => {
+    setSelectedGuardrailIds(prev => prev.includes(gid) ? prev.filter((x) => x !== gid) : [...prev, gid]);
   };
 
-  const toggleAll = () => {
-    setSelectedGuardrailIds(selectedGuardrailIds.length === guardrails.length ? [] : guardrails.map((g) => g.id));
-  };
-
-  const toggleSelectKnowledgeFile = (id: string) => {
-
+  const toggleSelectKnowledgeFile = (fid: string) => {
     setSelectedKnowledgeIds(prev => {
       const next = new Set(prev);
-
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-
+      if (next.has(fid)) next.delete(fid); else next.add(fid);
       return next;
     });
-
   };
 
   return (
@@ -131,6 +170,11 @@ export default function ChatbotEditor() {
         </div>
 
         {!isChatbotsLoading && <div className="flex items-center gap-3">
+          {draft.savedAt && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground" title="Your changes are kept on this device until you save">
+              <CloudUpload className="h-3.5 w-3.5" /> Draft saved {timeAgo(draft.savedAt)}
+            </span>
+          )}
           {!isNew && (
             <Link href={`/chatbot/${id}/playground`}>
               <Button className='bg-secondary cursor-pointer hover:bg-secondary/80 text-foreground transition-colors duration-100' size="sm">
@@ -141,6 +185,22 @@ export default function ChatbotEditor() {
         </div>}
 
       </div>
+
+      {restoredAt && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-500/30 bg-orange-500/5 px-4 py-3 text-sm">
+          <span className="flex items-start gap-2 text-foreground">
+            <History className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
+            <span>
+              Restored your unsaved changes from {timeAgo(restoredAt)}.
+              {isNew && <span className="text-muted-foreground"> For security, the API key isn&apos;t kept in drafts, so re-enter it in the AI Model step.</span>}
+            </span>
+          </span>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant="ghost" className="cursor-pointer" onClick={discardDraft}>Discard</Button>
+            <Button type="button" size="sm" className="bg-orange-500 text-white hover:bg-orange-600 cursor-pointer" onClick={() => setRestoredAt(null)}>Keep editing</Button>
+          </div>
+        </div>
+      )}
 
       {/* Step Indicator */}
       {isChatbotsLoading ?
@@ -209,6 +269,13 @@ export default function ChatbotEditor() {
                         </div>
                         <Switch id="memory" checked={formData.enableMemory} onCheckedChange={(c) => setFormData({ ...formData, enableMemory: c })} />
                       </div>
+                      <div className="flex items-center justify-between gap-4 py-4 border-b border-border">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="transcripts">Save conversation history</Label>
+                          <p className="text-sm text-muted-foreground">Review chats in Conversations and spot questions the bot couldn&apos;t answer</p>
+                        </div>
+                        <Switch id="transcripts" checked={formData.saveTranscripts ?? true} onCheckedChange={(c) => setFormData({ ...formData, saveTranscripts: c })} />
+                      </div>
                       <div className="flex items-center justify-between py-4">
                         <div className="space-y-0.5">
                           <Label htmlFor="status">Status</Label>
@@ -245,104 +312,30 @@ export default function ChatbotEditor() {
 
             {/* Step 2: System Prompt */}
             {currentStep === 2 && (
-              <SystemPromptStep systemPrompt={formData.systemPrompt || ''} onChange={(systemPrompt) => setFormData({ ...formData, systemPrompt })} />
+              <div className="space-y-6">
+                <SystemPromptStep systemPrompt={formData.systemPrompt || ''} onChange={(systemPrompt) => setFormData({ ...formData, systemPrompt })} />
+                <ConversationStarters
+                  welcomeMessage={formData.configuration?.welcomeMessage ?? ''}
+                  questions={formData.configuration?.suggestedQuestions ?? []}
+                  onChange={({ welcomeMessage, suggestedQuestions }) => setFormData({ ...formData, configuration: { ...(formData.configuration ?? defaultTheme), welcomeMessage, suggestedQuestions } as ThemeConfig })}
+                />
+              </div>
             )}
 
-            {/* Step 3: Guardrails */}
+            {/* Step 3: Guardrails (create inline: never leave the builder) */}
             {currentStep === 3 && (
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <div>
-                      <CardTitle>Safety Guardrails</CardTitle>
-                      <CardDescription className='text-muted-foreground'>Select guardrails to apply to this chatbot</CardDescription>
-                    </div>
-                    <Link href="/guardrails">
-                      <Button className='bg-orange-600 hover:bg-orange-700 cursor-pointer' size="sm">
-                        <Settings className="w-4 h-4 mr-2" /> Manage Guardrails
-                        <ExternalLink className="w-3 h-3 ml-1.5" />
-                      </Button>
-                    </Link>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-
-                  {guardrails.length === 0 ? (
-                    <div className="text-center py-10 border rounded-md border-dashed">
-                      <Shield className="w-10 h-10 text-orange-700 mx-auto mb-3" />
-                      <p className="text-muted-foreground mb-3">No guardrails available yet.</p>
-                      <Link href="/guardrails">
-                        <Button className='bg-orange-500 hover:bg-orange-700 cursor-pointer' size="sm">Create Guardrails</Button>
-                      </Link>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between pb-2 border-b border-border">
-                        <span className="text-sm text-muted-foreground">
-                          {selectedGuardrailIds.length} of {guardrails.length} selected
-                        </span>
-                        <Button className='bg-secondary hover:bg-secondary/80 cursor-pointer text-secondary-foreground' size="sm" onClick={toggleAll}>
-                          {selectedGuardrailIds.length === guardrails.length ? 'Deselect All' : 'Select All'}
-                        </Button>
-                      </div>
-                      {guardrails.map((rule) => (
-                        <label key={rule.id} className="flex items-center justify-between gap-4 p-4 rounded-lg border cursor-pointer hover:bg-muted/50 transition-colors">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className='p-2 bg-orange-500/20 rounded-md'>
-                              <Shield className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-medium text-foreground">{rule.name}</p>
-                              <p className="text-sm text-muted-foreground">{rule.description}</p>
-                            </div>
-                          </div>
-                          <Switch aria-label={`Use guardrail ${rule.name}`} checked={selectedGuardrailIds.includes(rule.id)} onCheckedChange={() => toggleGuardrail(rule.id)} className="mt-0.5" />
-                        </label>
-                      ))}
-                    </>
-                  )}
-                </CardContent>
-              </Card>
+              <GuardrailsStep
+                guardrails={guardrails}
+                selectedIds={selectedGuardrailIds}
+                onToggle={toggleGuardrail}
+                onSetSelected={setSelectedGuardrailIds}
+                addGuardrail={addGuardrail}
+              />
             )}
 
-            {/* Step 4: Knowledge */}
+            {/* Step 4: Knowledge (upload inline) */}
             {currentStep === 4 && (
-              <Card>
-
-                <CardHeader>
-                  <CardTitle>Knowledge Base</CardTitle>
-                  <CardDescription className='text-muted-foreground'>Upload documents to train your chatbot with custom knowledge</CardDescription>
-                </CardHeader>
-
-                <CardContent>
-
-                  {knowledgeFiles.length === 0 ?
-                    <div className="border-2 border-dashed border-border rounded-xl p-8 sm:p-12 text-center cursor-pointer transition-colors" onClick={() => { }} onDragOver={(e) => e.preventDefault()}>
-                      <TriangleAlert className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-                      <h3 className="text-base font-semibold text-foreground mb-1">No files in knowledge base</h3>
-                      <p className="text-sm text-muted-foreground mb-3">kindly add files to knowledge base</p>
-                      <Button onClick={() => router.push("/knowledge-base")} className='bg-orange-500 hover:bg-orange-600 cursor-pointer'>Go to knowledge base <ArrowUpRight /></Button>
-                    </div> :
-                    <div className="divide-y mt-2 divide-border rounded-lg border overflow-hidden">
-                      {knowledgeFiles.map((file) => (
-                        <div key={file.id} className={`flex items-center gap-3 px-4 py-3 transition-colors ${selectedKnowledgeIds.has(file.id || "") ? 'bg-orange-500/5' : 'hover:bg-muted/40'}`}>
-                          <Checkbox checked={selectedKnowledgeIds.has(file.id || "")} onCheckedChange={() => toggleSelectKnowledgeFile(file.id)} />
-                          {getFileIcon(file.type)}
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-foreground truncate">{file.name}</p>
-                            <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
-                          </div>
-                          <Badge className="text-[10px] bg-secondary shrink-0">
-                            {getFileExt(file.name)}
-                          </Badge>
-
-                        </div>
-                      ))}
-                    </div>
-                  }
-
-                </CardContent>
-              </Card>
+              <KnowledgeStep selectedIds={selectedKnowledgeIds} onToggle={toggleSelectKnowledgeFile} onSetSelected={setSelectedKnowledgeIds} />
             )}
 
             {/* Step 5: Deploy */}

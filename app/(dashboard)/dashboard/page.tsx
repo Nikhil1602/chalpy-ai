@@ -4,7 +4,7 @@ import { MetricChart, StatCard } from "@/components/charts";
 import { ChatbotCard } from "@/components/chatbot/ChatbotCard";
 import { PageHeader } from "@/components/layout";
 import { Button } from "@/components/ui/button";
-import { Plus, Bot, MessageSquare, MessagesSquare, BookOpen, CheckCircle2, Circle, ArrowRight } from "lucide-react";
+import { Plus, Bot, MessageSquare, MessagesSquare, BookOpen, CheckCircle2, Circle, ArrowRight, ThumbsUp, Target, Timer, Lightbulb } from "lucide-react";
 import { motion } from "motion/react";
 import { useWorkspace } from "@/store/WorkspaceContext";
 import { useStats } from "@/hooks";
@@ -26,6 +26,7 @@ const Dashboard = () => {
 
     const totals = stats?.totals;
     const usage = stats?.usage;
+    const quality = stats?.quality;
     const messagesTrend = trend(usage?.messages ?? 0, usage?.prevMessages ?? 0);
     const conversationsTrend = trend(usage?.conversations ?? 0, usage?.prevConversations ?? 0);
 
@@ -79,6 +80,46 @@ const Dashboard = () => {
                 <StatCard loading={isLoading} title="Conversations · 7 days" value={(usage?.conversations ?? 0).toLocaleString()} change={conversationsTrend.text} changeType={conversationsTrend.type} icon={MessagesSquare} index={2} />
                 <StatCard loading={isLoading} title="Documents ready" value={`${totals?.readyFiles ?? 0}${totals && totals.files !== totals.readyFiles ? ` / ${totals.files}` : ""}`} change={totals ? `${totals.guardrails} guardrail${totals.guardrails === 1 ? "" : "s"}` : undefined} icon={BookOpen} index={3} />
             </div>
+
+            {/* Answer quality */}
+            <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-foreground">Answer quality <span className="text-sm font-normal text-muted-foreground">· last 7 days</span></h2>
+                <Link href="/conversations" className="text-sm font-medium text-orange-600 dark:text-orange-400 hover:underline">Open conversations</Link>
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-4 sm:gap-6 mb-8">
+                <StatCard loading={isLoading} title="Satisfaction" icon={ThumbsUp} index={0}
+                    value={quality?.satisfaction !== null && quality?.satisfaction !== undefined ? `${quality.satisfaction}%` : "–"}
+                    change={quality ? (quality.rated ? `${quality.helpful} 👍 · ${quality.notHelpful} 👎 from visitors` : "No ratings yet") : undefined}
+                    changeType={quality?.satisfaction === null || quality?.satisfaction === undefined ? "neutral" : quality.satisfaction >= 70 ? "positive" : "negative"} />
+                <StatCard loading={isLoading} title="Answer rate" icon={Target} index={1}
+                    value={quality?.answerRate !== null && quality?.answerRate !== undefined ? `${quality.answerRate}%` : "–"}
+                    change={quality ? (quality.unanswered ? `${quality.unanswered} question${quality.unanswered === 1 ? "" : "s"} not answered` : "Every question answered") : undefined}
+                    changeType={quality?.answerRate === null || quality?.answerRate === undefined ? "neutral" : quality.answerRate >= 85 ? "positive" : "negative"} />
+                <StatCard loading={isLoading} title="Avg response time" icon={Timer} index={2}
+                    value={quality?.avgLatencyMs ? `${(quality.avgLatencyMs / 1000).toFixed(1)}s` : "–"}
+                    change={quality?.avgLatencyMs ? "Until the full answer is ready" : "No answers yet"} />
+            </div>
+
+            {/* Knowledge gaps: questions the bot couldn't answer */}
+            {quality && quality.gaps.length > 0 && (
+                <div className="mb-8 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 sm:p-5">
+                    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <h2 className="flex items-center gap-2 font-semibold text-foreground"><Lightbulb className="h-4 w-4 text-amber-500" /> Knowledge gaps</h2>
+                            <p className="text-sm text-muted-foreground">Visitors asked these in the last 30 days and your bots couldn&apos;t answer. Add documents that cover them.</p>
+                        </div>
+                        <Link href="/knowledge-base" className="inline-flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400 hover:underline">Add documents <ArrowRight className="h-3.5 w-3.5" /></Link>
+                    </div>
+                    <ul className="divide-y divide-amber-500/20">
+                        {quality.gaps.map(g => (
+                            <li key={g.question} className="flex items-center justify-between gap-3 py-2">
+                                <Link href={`/conversations?filter=attention&q=${encodeURIComponent(g.question.slice(0, 60))}`} className="min-w-0 truncate text-sm text-foreground hover:underline" title={g.question}>{g.question}</Link>
+                                <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">{g.count}×</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-8">
                 <MetricChart loading={isLoading} title="Messages (last 7 days)" data={(usage?.daily ?? []).map(d => ({ date: d.date, value: d.messages }))} type="area" emptyText={usage?.available === false ? "Usage tracking is not set up yet" : "No messages yet. Try your bot in the playground."} />
