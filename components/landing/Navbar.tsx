@@ -7,6 +7,7 @@ import Link from "next/link";
 import logoImg from "@/public/logo.png";
 import Image from "next/image";
 import { navLinks } from "@/lib/constants";
+import DemoButton from "@/components/landing/DemoButton";
 
 const Navbar = () => {
 
@@ -30,15 +31,13 @@ const Navbar = () => {
                 </div>
 
                 <div className="hidden md:flex items-center gap-3">
-                    <Link href="#demo" className="rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground transition-colors  border border-gray-700 hover:bg-gray-800 hover:border-gray-500 glow-sm">
-                        View Demo
-                    </Link>
-                    <Link href="/dashboard" className="rounded-lg bg-orange-500 hover:bg-orange-600 px-4 py-2 text-sm text-primary-foreground transition-all glow-sm">
+                    <DemoButton className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground transition-colors border border-gray-700 hover:bg-gray-800 hover:border-gray-500 hover:text-foreground glow-sm" />
+                    <Link href="/auth" className="rounded-lg bg-orange-500 hover:bg-orange-600 px-4 py-2 text-sm text-primary-foreground transition-all glow-sm">
                         Get Started Free
                     </Link>
                 </div>
 
-                <button className="md:hidden text-foreground" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle menu">
+                <button type="button" className="md:hidden -mr-2 p-2 rounded-lg text-foreground cursor-pointer hover:bg-white/5" onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? "Close menu" : "Open menu"} aria-expanded={mobileOpen}>
                     {mobileOpen ? <X size={24} /> : <Menu size={24} />}
                 </button>
 
@@ -56,10 +55,8 @@ const Navbar = () => {
                         ))}
 
                         <div className="mt-2 flex flex-col gap-2">
-                            <Link href="#demo" className="rounded-lg px-4 py-3 text-sm text-center border border-gray-700 hover:bg-gray-800">
-                                View Demo
-                            </Link>
-                            <Link href="/auth" className="rounded-lg bg-orange-500 px-4 py-3 text-sm text-center font-semibold text-primary-foreground transition-all hover:opacity-90 glow-sm">
+                            <DemoButton onNavigate={() => setMobileOpen(false)} className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm text-center border border-gray-700 hover:bg-gray-800" />
+                            <Link href="/auth" onClick={() => setMobileOpen(false)} className="rounded-lg bg-orange-500 px-4 py-3 text-sm text-center font-semibold text-primary-foreground transition-all hover:opacity-90 glow-sm">
                                 Get Started Free
                             </Link>
                         </div>

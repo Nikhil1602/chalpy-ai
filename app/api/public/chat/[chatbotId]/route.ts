@@ -1,4 +1,4 @@
-import { handleChat, sanitizeHistory } from "@/lib/chat-handler";
+import { handleChat, sanitizeConversationId, sanitizeHistory } from "@/lib/chat-handler";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
@@ -19,7 +19,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ chatbot
 
     try {
 
-        const { message, history } = await req.json();
+        const { message, history, conversationId } = await req.json();
 
         const chatbot = await prisma.chatbot.findUnique({
             where: { id: chatbotId },
@@ -35,7 +35,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ chatbot
             return new Response("This chatbot is currently unavailable.", { status: 403 });
         }
 
-        return handleChat({ chatbot, message: String(message ?? ""), history: sanitizeHistory(history) });
+        return handleChat({ chatbot, message: String(message ?? ""), history: sanitizeHistory(history), source: "widget", conversationId: sanitizeConversationId(conversationId) });
 
     } catch (error) {
 

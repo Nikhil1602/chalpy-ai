@@ -203,6 +203,7 @@ model Chatbot {
 
   knowledgeLinks ChatbotKnowledge[]
   guardrailLinks ChatbotGuardrail[]
+  messageLogs    MessageLog[]
 
   createdAt     DateTime @default(now())
 
@@ -219,4 +220,24 @@ model ChatbotGuardrail {
   guardrail   Guardrail @relation(fields: [guardrailId], references: [id], onDelete: Cascade)
 
   @@unique([chatbotId, guardrailId])
+}
+// One row per answered message, used for dashboard stats.
+// Stores counts only (no message text) to keep visitor chats private and storage tiny.
+model MessageLog {
+  id               String   @id @default(cuid())
+
+  workspaceId      String
+  chatbotId        String
+  chatbot          Chatbot  @relation(fields: [chatbotId], references: [id], onDelete: Cascade)
+
+  source           String   // "widget" | "playground"
+  conversationId   String?  // random id per browser tab conversation (no personal data)
+
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+
+  createdAt        DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([chatbotId, createdAt])
 }

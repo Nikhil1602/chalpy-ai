@@ -2,14 +2,14 @@ import AnimatedSection from "@/components/landing/AnimatedSection";
 import { FileText, Search, Cpu, Lock, Palette, Eye, Code2, BarChart3 } from "lucide-react";
 
 const features = [
-    { icon: FileText, title: "Upload Knowledge", description: "PDFs, URLs, docs — feed your chatbot any content source." },
+    { icon: FileText, title: "Upload Knowledge", description: "PDF, Word, TXT, CSV and Markdown files become your chatbot's knowledge." },
     { icon: Search, title: "Vector Search (RAG)", description: "Semantic retrieval ensures accurate, relevant responses." },
     { icon: Cpu, title: "AI Model Selection", description: "Choose OpenAI, Anthropic, or any compatible provider." },
     { icon: Lock, title: "Secure API Key Input", description: "Encrypted at rest, never exposed to the frontend." },
     { icon: Palette, title: "UI Customization", description: "Colors, fonts, logos — make it unmistakably yours." },
     { icon: Eye, title: "Live Preview", description: "See your chatbot update in real-time as you configure it." },
     { icon: Code2, title: "Widget Deployment", description: "One script tag. Embed anywhere in minutes." },
-    { icon: BarChart3, title: "Analytics Dashboard", description: "Track conversations, satisfaction, and engagement." },
+    { icon: BarChart3, title: "Analytics Dashboard", description: "Track messages and conversations for every chatbot." },
 ];
 
 const FeaturesSection = () => {

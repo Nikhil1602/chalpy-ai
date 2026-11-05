@@ -1,8 +1,9 @@
 "use client"
 
 import { motion } from "motion/react";
-import { ArrowRight, Play, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import Link from "next/link";
+import DemoButton from "@/components/landing/DemoButton";
 
 const HeroSection = () => {
     return (
@@ -51,22 +52,16 @@ const HeroSection = () => {
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.5, delay: 0.4 }}
-                        className="flex flex-col sm:flex-row items-center gap-4"
+                        className="flex w-full flex-col sm:w-auto sm:flex-row items-center gap-3 sm:gap-4"
                     >
                         <Link
                             href="/auth"
-                            className="group flex items-center gap-2 rounded-xl bg-orange-500 px-8 py-3.5 text-sm font-semibold text-primary-foreground transition-all hover:opacity-90 glow-md"
+                            className="group flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-orange-500 px-8 py-3.5 text-sm font-semibold text-primary-foreground transition-all hover:opacity-90 glow-md"
                         >
                             Get Started Free
                             <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
                         </Link>
-                        <Link
-                            href="#demo"
-                            className="group flex items-center gap-2 rounded-xl border border-gray-700 px-8 py-3.5 text-sm font-medium text-foreground transition-all hover:bg-gray-800"
-                        >
-                            <Play size={14} className="text-orange-500" />
-                            View Demo
-                        </Link>
+                        <DemoButton className="group flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-gray-700 px-8 py-3.5 text-sm font-medium text-foreground transition-all hover:bg-gray-800" />
                     </motion.div>
                 </div>
 

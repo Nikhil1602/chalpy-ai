@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-export const metadata = { title: "Link expired — Chalpy AI" };
+export const metadata = { title: "Link expired" };
 
 export default async function InvalidLinkPage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
 

@@ -13,7 +13,7 @@ const FinalCTASection = () => {
 
             <div className="container relative z-10 mx-auto max-w-3xl text-center">
                 <AnimatedSection>
-                    <div className="border border-gray-800 rounded-2xl p-10 md:p-16 glow-md">
+                    <div className="border border-gray-800 rounded-2xl p-6 sm:p-10 md:p-16 glow-md">
                         <div className="flex justify-center mb-6">
                             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-500/10 glow-sm">
                                 <Shield size={28} className="text-orange-500" />
@@ -38,7 +38,7 @@ const FinalCTASection = () => {
                         </div>
 
                         <p className="text-xs text-gray-500 mt-6">
-                            Free plan available · No credit card required · Setup in minutes
+                            Free to use · Bring your own AI key (Groq has a free tier) · Setup in minutes
                         </p>
                     </div>
                 </AnimatedSection>

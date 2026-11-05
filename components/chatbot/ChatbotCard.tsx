@@ -26,7 +26,7 @@ const toneColors: Record<string, string> = {
     formal: 'border-red-500/60',
 };
 
-export function ChatbotCard({ deleteChatbot, chatbot, index }: ChatbotCardProps) {
+export function ChatbotCard({ deleteChatbot, chatbot, index, messages7d }: ChatbotCardProps) {
 
     const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -73,6 +73,11 @@ export function ChatbotCard({ deleteChatbot, chatbot, index }: ChatbotCardProps)
                         <Badge variant="outline" className={cn('capitalize', statusColors[status])}>{status}</Badge>
                         <Badge variant="outline" className={cn('capitalize', toneColors[chatbot.tone] ?? 'border-border')}>{chatbot.tone}</Badge>
                         {chatbot.enableMemory && <Badge className='border-orange-500/60' variant="outline">Memory</Badge>}
+                        {messages7d !== undefined && (
+                            <span className="ml-auto text-xs text-muted-foreground tabular-nums" title="Messages answered in the last 7 days">
+                                {messages7d.toLocaleString()} msg{messages7d === 1 ? '' : 's'} · 7d
+                            </span>
+                        )}
                     </div>
 
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">

@@ -15,6 +15,8 @@ const greeting = (): Message => ({
 });
 
 let idCounter = 0;
+const newConversationId = () =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `c-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 const nextId = () => `msg-${Date.now()}-${idCounter++}`;
 
 /*
@@ -29,6 +31,8 @@ const useChat = (chatbotId: string, mode: "playground" | "public" = "playground"
     const [tokens, setTokens] = useState<TokenUsage | null>(null);
 
     // Always read the latest messages without re-creating sendMessage.
+    // Random id for this conversation (resets with "Reset"); used only to count conversations.
+    const conversationIdRef = useRef<string>(newConversationId());
     const messagesRef = useRef(messages);
     messagesRef.current = messages;
     const inFlight = useRef(false);
@@ -66,7 +70,7 @@ const useChat = (chatbotId: string, mode: "playground" | "public" = "playground"
             const response = await fetch(url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ chatbotId, message: text, history }),
+                body: JSON.stringify({ chatbotId, message: text, history, conversationId: conversationIdRef.current }),
             });
 
             if (!response.ok || !response.body) {
@@ -121,6 +125,7 @@ const useChat = (chatbotId: string, mode: "playground" | "public" = "playground"
     }, [chatbotId, mode]);
 
     const clearMessages = useCallback(() => {
+        conversationIdRef.current = newConversationId();
         setMessages([greeting()]);
         setTokens(null);
         setError(null);

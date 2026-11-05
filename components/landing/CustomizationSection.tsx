@@ -1,136 +1,128 @@
 "use client";
 
+import { useState } from "react";
+import { Send } from "lucide-react";
 import Image from "next/image";
 import logoImg from "@/public/logo.png"
 import AnimatedSection from "@/components/landing/AnimatedSection";
+import { cn } from "@/lib/utils";
+
+/* A small, working preview of the real theme options in the chatbot editor. */
+
+const COLORS = [
+    { name: "Orange", value: "#f97316" },
+    { name: "Indigo", value: "#6366f1" },
+    { name: "Emerald", value: "#10b981" },
+    { name: "Rose", value: "#e11d48" },
+    { name: "Slate", value: "#334155" },
+];
+
+const FONTS = [
+    { name: "Inter", css: '"Inter", system-ui, sans-serif' },
+    { name: "Poppins", css: '"Poppins", system-ui, sans-serif' },
+    { name: "Lato", css: '"Lato", system-ui, sans-serif' },
+];
+
+const POSITIONS = ["Bottom right", "Bottom left", "Top right", "Top left"] as const;
+
+const chip = (active: boolean) =>
+    cn("text-center text-xs py-2 rounded-lg border cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60",
+        active ? "border-orange-500/40 bg-orange-500/10 text-orange-400" : "border-border bg-muted text-muted-foreground hover:text-foreground");
 
 const CustomizationSection = () => {
+
+    const [color, setColor] = useState(COLORS[0]);
+    const [font, setFont] = useState(FONTS[0]);
+    const [position, setPosition] = useState<(typeof POSITIONS)[number]>("Bottom right");
+
+    const top = position.startsWith("Top");
+    const left = position.endsWith("left");
 
     return (
         <section className="section-padding relative">
             <div className="absolute inset-0 bg-linear-to-b from-background via-secondary/10 to-background" />
             <div className="container relative z-10 mx-auto max-w-5xl">
-                <AnimatedSection className="text-center mb-16">
+
+                <AnimatedSection className="text-center mb-12 sm:mb-16">
                     <span className="text-xs font-semibold uppercase tracking-widest text-orange-500 mb-4 block">Customization</span>
                     <h2 className="text-3xl md:text-5xl font-bold mb-4">
                         Fully Aligned With <span className="gradient-text">Your Brand</span>
                     </h2>
-                    <p className="text-gray-500 text-lg max-w-2xl mx-auto">
-                        Every pixel of your chatbot can be tailored to match your brand identity.
+                    <p className="text-muted-foreground text-base sm:text-lg max-w-2xl mx-auto">
+                        Colours, fonts, logo, launcher and position: try it below. These are the same options you get in the editor.
                     </p>
                 </AnimatedSection>
 
                 <AnimatedSection delay={0.15}>
-                    <div className="border border-gray-800 rounded-xl p-6 md:p-8 glow-sm">
+                    <div className="border border-border rounded-xl p-4 sm:p-6 md:p-8 glow-sm">
                         <div className="grid md:grid-cols-2 gap-8">
+
                             {/* Controls */}
                             <div className="space-y-6">
-                                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">Design Controls</div>
+                                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Try the design controls</div>
 
-                                {/* Colors */}
-                                <div>
-                                    <label className="text-sm text-foreground font-medium mb-2 block">Brand Colors</label>
-                                    <div className="flex gap-3">
-                                        {[
-                                            "bg-orange-500", "bg-orange-700", "bg-red-600",
-                                            "bg-gray-500", "bg-foreground",
-                                        ].map((c, i) => (
-                                            <div
-                                                key={i}
-                                                className={`w-8 h-8 rounded-full ${c} ${i === 0 ? "ring-2 ring-orange-500/50 ring-offset-2 ring-offset-card" : ""} cursor-pointer transition-transform hover:scale-110`}
+                                <fieldset>
+                                    <legend className="text-sm text-foreground font-medium mb-2">Brand colour</legend>
+                                    <div className="flex flex-wrap gap-3">
+                                        {COLORS.map((c) => (
+                                            <button
+                                                key={c.value}
+                                                type="button"
+                                                aria-label={c.name}
+                                                aria-pressed={color.value === c.value}
+                                                onClick={() => setColor(c)}
+                                                className={cn("w-9 h-9 rounded-full cursor-pointer transition-transform hover:scale-110 outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60",
+                                                    color.value === c.value && "ring-2 ring-offset-2 ring-offset-background ring-foreground/50")}
+                                                style={{ backgroundColor: c.value }}
                                             />
                                         ))}
                                     </div>
-                                </div>
+                                </fieldset>
 
-                                {/* Font */}
-                                <div>
-                                    <label className="text-sm text-gray-500 font-medium mb-2 block">Font Family</label>
+                                <fieldset>
+                                    <legend className="text-sm text-foreground font-medium mb-2">Font</legend>
                                     <div className="grid grid-cols-3 gap-2">
-                                        {["Inter", "Poppins", "Mono"].map((f, i) => (
-                                            <div
-                                                key={f}
-                                                className={`text-center text-xs py-2 rounded-lg border cursor-pointer transition-colors ${i === 0
-                                                    ? "border-orange-500/30 bg-orange-500/10 text-orange-500"
-                                                    : "border-gray-800 bg-gray-900 text-gray-500 hover:text-gray-500"
-                                                    }`}
-                                            >
-                                                {f}
-                                            </div>
+                                        {FONTS.map((f) => (
+                                            <button key={f.name} type="button" aria-pressed={font.name === f.name} onClick={() => setFont(f)} className={chip(font.name === f.name)} style={{ fontFamily: f.css }}>
+                                                {f.name}
+                                            </button>
                                         ))}
                                     </div>
-                                </div>
+                                </fieldset>
 
-                                {/* Position */}
-                                <div>
-                                    <label className="text-sm text-gray-500 font-medium mb-2 block">Widget Position</label>
+                                <fieldset>
+                                    <legend className="text-sm text-foreground font-medium mb-2">Widget position</legend>
                                     <div className="grid grid-cols-2 gap-2">
-                                        {["Bottom Right", "Bottom Left", "Top Right", "Top Left"].map((pos, i) => (
-                                            <div
-                                                key={pos}
-                                                className={`text-center text-xs py-2 rounded-lg border cursor-pointer transition-colors ${i === 0
-                                                    ? "border-orange-500/30 bg-orange-500/10 text-orange-500"
-                                                    : "border-gray-800 bg-gray-900 text-gray-500"
-                                                    }`}
-                                            >
+                                        {POSITIONS.map((pos) => (
+                                            <button key={pos} type="button" aria-pressed={position === pos} onClick={() => setPosition(pos)} className={chip(position === pos)}>
                                                 {pos}
-                                            </div>
+                                            </button>
                                         ))}
                                     </div>
-                                </div>
+                                </fieldset>
+                            </div>
 
-                                {/* Logo */}
-                                <div>
-                                    <label className="text-sm text-gray-600 font-medium mb-2 block">Logo</label>
-                                    <div className="flex items-center gap-3 rounded-lg border border-dashed border-gray-800 bg-gray-800/50 px-4 py-3">
-                                        <div className="p-2 rounded-lg bg-orange-500/20 flex items-center justify-center text-orange-500 text-xs font-bold">
-                                            <Image src={logoImg} alt="Chalpy AI Logo" width={32} height={32} />
+                            {/* Live preview: a tiny "website" with the widget in the chosen corner */}
+                            <div className="relative min-h-[360px] rounded-lg border border-border bg-muted/40 p-3 sm:p-4" aria-label="Widget preview" role="img">
+                                <div className={cn("absolute w-[min(260px,calc(100%-24px))] transition-all duration-300", top ? "top-3" : "bottom-3", left ? "left-3" : "right-3")} style={{ fontFamily: font.css }}>
+                                    <div className="rounded-2xl border border-border bg-white overflow-hidden shadow-lg">
+                                        <div className="px-3 py-2.5 flex items-center gap-2 text-white" style={{ backgroundColor: color.value }}>
+                                            <Image src={logoImg} alt="" width={24} height={24} className="rounded-full bg-white/20 p-0.5" />
+                                            <span className="text-sm font-semibold">Acme Assistant</span>
                                         </div>
-                                        <span className="text-xs text-gray-500">logo.svg uploaded</span>
+                                        <div className="p-3 space-y-2 text-xs text-slate-800">
+                                            <div className="rounded-xl rounded-bl-sm bg-slate-100 px-3 py-2 w-fit max-w-[85%]">👋 Hi! How can I help?</div>
+                                            <div className="ml-auto rounded-xl rounded-br-sm px-3 py-2 w-fit max-w-[85%] text-white" style={{ backgroundColor: color.value }}>What is your refund policy?</div>
+                                            <div className="rounded-xl rounded-bl-sm bg-slate-100 px-3 py-2 w-fit max-w-[85%]">You can request a refund within 30 days of delivery.</div>
+                                        </div>
+                                        <div className="border-t border-slate-200 px-3 py-2 flex items-center gap-2">
+                                            <span className="text-xs text-slate-400 flex-1">Type a message…</span>
+                                            <span className="w-6 h-6 rounded-full flex items-center justify-center text-white" style={{ backgroundColor: color.value }}><Send className="w-3 h-3" /></span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
-                            {/* Preview */}
-                            <div className="flex items-center border rounded-lg bg-gray-800/20 justify-center">
-                                <div className="w-full max-w-[320px]">
-                                    <div className="rounded-2xl border border-orange-500/20 bg-card overflow-hidden glow-sm">
-                                        {/* Header */}
-                                        <div className="bg-orange-500/10 px-4 py-3 flex items-center gap-2">
-                                            <Image src={logoImg} alt="Chalpy AI Logo" width={30} height={30} />
-                                            <span className="text-sm font-semibold text-foreground">Chalpy Bot</span>
-                                            <div className="ml-auto w-2 h-2 rounded-full bg-orange-500" />
-                                        </div>
-
-                                        {/* Messages */}
-                                        <div className="p-3 space-y-2.5 min-h-[200px]">
-                                            <div className="flex justify-start">
-                                                <div className="rounded-xl rounded-bl-sm bg-gray-900 px-3 py-2 max-w-[85%]">
-                                                    <span className="text-xs text-gray-500">👋 Hi! How can I help you today?</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex justify-end">
-                                                <div className="rounded-xl rounded-br-sm bg-orange-500/10 border border-orange-500/20 px-3 py-2 max-w-[85%]">
-                                                    <span className="text-xs text-foreground">What pricing plans do you offer?</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex justify-start">
-                                                <div className="rounded-xl rounded-bl-sm bg-gray-900 px-3 py-2 max-w-[85%]">
-                                                    <span className="text-xs text-gray-500">We offer Starter, Pro, and Enterprise plans starting at $29/mo.</span>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Input */}
-                                        <div className="border-t border-border/50 px-3 py-2">
-                                            <div className="flex items-center gap-2 rounded-lg bg-gray-800/50 px-3 py-2">
-                                                <span className="text-xs text-gray-500 flex-1">Ask anything...</span>
-                                                <div className="w-6 h-6 rounded-md bg-orange-500 flex items-center justify-center text-primary-foreground text-[10px]">↑</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </AnimatedSection>

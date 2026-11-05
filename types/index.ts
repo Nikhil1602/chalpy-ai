@@ -184,9 +184,25 @@ export interface AuthContextType {
 };
 
 export interface ChatbotCardProps {
-    deleteChatbot: any;
+    deleteChatbot: (id: string) => Promise<void> | void;
     chatbot: Chatbot;
     index: number;
+    /** messages answered in the last 7 days, when known */
+    messages7d?: number;
+}
+
+export interface DashboardStats {
+    totals: { chatbots: number; activeChatbots: number; files: number; readyFiles: number; guardrails: number };
+    usage: {
+        available: boolean;
+        messages: number;
+        conversations: number;
+        tokens: number;
+        prevMessages: number;
+        prevConversations: number;
+        daily: { date: string; messages: number; conversations: number }[];
+        perBot: Record<string, number>;
+    };
 }
 
 export interface ChatPreviewProps {
@@ -256,6 +272,9 @@ export interface MetricChartProps {
     data: Array<{ date: string; value: number }>;
     type?: 'area' | 'bar';
     color?: string;
+    /** shown instead of an empty chart when every value is 0 */
+    emptyText?: string;
+    loading?: boolean;
 }
 
 export interface StatCardProps {

@@ -83,8 +83,10 @@ export const authOptions: NextAuthOptions = {
     ],
 
     callbacks: {
-        async jwt({ token, user }) {
+        async jwt({ token, user, trigger, session }) {
             if (user?.id) token.uid = user.id;
+            // Settings page calls useSession().update({ name }) after renaming.
+            if (trigger === "update" && typeof session?.name === "string") token.name = session.name.slice(0, 80);
             return token;
         },
         async session({ session, token }) {

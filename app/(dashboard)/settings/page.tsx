@@ -1,175 +1,314 @@
 "use client";
 
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { signOut, useSession } from 'next-auth/react';
+import axios from 'axios';
+import { Eye, EyeOff, LoaderCircle, Moon, Sun, TriangleAlert } from 'lucide-react';
 import SidebarContainer from '@/components/layout/SidebarContainer';
-import { User, CreditCard, Key, Shield, Clipboard } from 'lucide-react';
 import { PageHeader } from '@/components/layout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useAuth } from '@/store/AuthContext';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useWorkspace } from '@/store/WorkspaceContext';
-import { motion } from 'motion/react';
+import { useStats, useToast } from '@/hooks';
+import { apiError } from '@/hooks/useChatbot';
+import { setTheme, useIsDark } from '@/components/layout/ThemeToggle';
+import { cn } from '@/lib/utils';
 
-const Settings = () => {
+type Account = {
+    name: string | null;
+    email: string;
+    image: string | null;
+    emailVerified: string | null;
+    createdAt: string;
+    hasPassword: boolean;
+    providers: string[];
+};
 
-    const { user } = useAuth();
-    const { currentWorkspace } = useWorkspace();
+const PROVIDER_LABELS: Record<string, string> = { google: 'Google', github: 'GitHub' };
+
+function SaveButton({ busy, disabled, children = 'Save' }: { busy: boolean; disabled?: boolean; children?: React.ReactNode }) {
+    return (
+        <Button type="submit" disabled={busy || disabled} className="bg-orange-500 text-white hover:bg-orange-600 cursor-pointer">
+            {busy && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+            {children}
+        </Button>
+    );
+}
+
+export default function Settings() {
+
+    const { showToast } = useToast();
+    const queryClient = useQueryClient();
+    const { update: updateSession } = useSession();
+    const { currentWorkspace, setCurrentWorkspace } = useWorkspace();
+    const { data: stats } = useStats();
+    const isDark = useIsDark();
+
+    const { data: account, isLoading } = useQuery({
+        queryKey: ['account'],
+        queryFn: async () => (await axios.get<Account>('/api/account')).data,
+    });
+
+    /* ---------- profile ---------- */
+    const [name, setName] = useState('');
+    const [savingName, setSavingName] = useState(false);
+    useEffect(() => { if (account) setName(account.name ?? ''); }, [account]);
+
+    const saveName = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!name.trim()) return showToast('Name is required', 'error');
+        setSavingName(true);
+        try {
+            const { data } = await axios.patch('/api/account', { name });
+            queryClient.setQueryData(['account'], (prev: Account | undefined) => (prev ? { ...prev, name: data.name } : prev));
+            await updateSession({ name: data.name });
+            showToast('Profile updated', 'success');
+        } catch (err) {
+            showToast(apiError(err, 'Could not update profile'), 'error');
+        } finally {
+            setSavingName(false);
+        }
+    };
+
+    /* ---------- workspace ---------- */
+    const [workspaceName, setWorkspaceName] = useState('');
+    const [savingWorkspace, setSavingWorkspace] = useState(false);
+    useEffect(() => { if (currentWorkspace) setWorkspaceName(currentWorkspace.name); }, [currentWorkspace]);
+
+    const saveWorkspace = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!workspaceName.trim()) return showToast('Workspace name is required', 'error');
+        setSavingWorkspace(true);
+        try {
+            const { data } = await axios.patch('/api/workspace', { name: workspaceName });
+            setCurrentWorkspace(prev => (prev ? { ...prev, name: data.name } : prev));
+            showToast('Workspace renamed', 'success');
+        } catch (err) {
+            showToast(apiError(err, 'Could not rename workspace'), 'error');
+        } finally {
+            setSavingWorkspace(false);
+        }
+    };
+
+    /* ---------- password ---------- */
+    const [currentPassword, setCurrentPassword] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [showPasswords, setShowPasswords] = useState(false);
+    const [savingPassword, setSavingPassword] = useState(false);
+
+    const savePassword = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (newPassword.length < 8) return showToast('New password must be at least 8 characters', 'error');
+        if (newPassword !== confirmPassword) return showToast('New passwords do not match', 'error');
+        setSavingPassword(true);
+        try {
+            const { data } = await axios.post('/api/account/password', { currentPassword, newPassword });
+            showToast(data.message ?? 'Password updated', 'success');
+            setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
+            queryClient.setQueryData(['account'], (prev: Account | undefined) => (prev ? { ...prev, hasPassword: true } : prev));
+        } catch (err) {
+            showToast(apiError(err, 'Could not update password'), 'error');
+        } finally {
+            setSavingPassword(false);
+        }
+    };
+
+    /* ---------- delete account ---------- */
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [confirmEmail, setConfirmEmail] = useState('');
+    const [deleting, setDeleting] = useState(false);
+
+    const deleteAccount = async () => {
+        setDeleting(true);
+        try {
+            await axios.delete('/api/account', { data: { confirmEmail } });
+            await signOut({ callbackUrl: '/' });
+        } catch (err) {
+            showToast(apiError(err, 'Could not delete account'), 'error');
+            setDeleting(false);
+        }
+    };
+
+    const memberSince = account ? new Date(account.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
 
     return (
         <SidebarContainer>
 
-            <PageHeader title="Settings" description="Manage your account and workspace preferences" />
+            <PageHeader title="Settings" description="Manage your account and workspace" />
 
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+            <div className="mx-auto max-w-3xl space-y-6">
 
-                <Tabs defaultValue="account" className="space-y-6">
-                    <TabsList className="p-1">
-                        <TabsTrigger value="account" className="gap-2">
-                            <User className="w-4 h-4" />
-                            Account
-                        </TabsTrigger>
-                        <TabsTrigger value="workspace" className="gap-2">
-                            <Shield className="w-4 h-4" />
-                            Workspace
-                        </TabsTrigger>
-                        <TabsTrigger value="billing" className="gap-2">
-                            <CreditCard className="w-4 h-4" />
-                            Billing
-                        </TabsTrigger>
-                        <TabsTrigger value="api" className="gap-2">
-                            <Key className="w-4 h-4" />
-                            API Keys
-                        </TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="account">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Profile Information</CardTitle>
-                                <CardDescription className='text-muted-foreground'>Update your account details</CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className='grid grid-cols-2 gap-5'>
+                {/* Profile */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Profile</CardTitle>
+                        <CardDescription>{memberSince ? `Member since ${memberSince}` : 'Your account details'}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-24 w-full bg-muted" /> : (
+                            <form onSubmit={saveName} className="space-y-4">
+                                <div className="grid gap-4 sm:grid-cols-2">
                                     <div className="space-y-2">
-                                        <Label htmlFor="name">Full Name</Label>
-                                        <Input id="name" placeholder="Enter full name" defaultValue={user?.name} />
+                                        <Label htmlFor="name">Full name</Label>
+                                        <Input id="name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="email">Email</Label>
-                                        <Input id="email" type="email" placeholder="Enter email" defaultValue={user?.email} />
+                                        <Input id="email" value={account?.email ?? ''} readOnly disabled className="opacity-80" />
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {account?.emailVerified && <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 border-emerald-500/40">Verified</Badge>}
+                                            {account?.providers.map(p => <Badge key={p} variant="outline">{PROVIDER_LABELS[p] ?? p}</Badge>)}
+                                            {account?.hasPassword && <Badge variant="outline">Email &amp; password</Badge>}
+                                        </div>
                                     </div>
                                 </div>
-                                <Button className='bg-orange-600 hover:bg-orange-700 cursor-pointer transition-colors duration-100'>Save Changes</Button>
-                            </CardContent>
-                        </Card>
+                                <SaveButton busy={savingName} disabled={name.trim() === (account?.name ?? '')} />
+                            </form>
+                        )}
+                    </CardContent>
+                </Card>
 
-                    </TabsContent>
+                {/* Workspace */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Workspace</CardTitle>
+                        <CardDescription>Your chatbots, documents and guardrails live in this workspace.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={saveWorkspace} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                            <div className="flex-1 space-y-2">
+                                <Label htmlFor="workspace-name">Workspace name</Label>
+                                <Input id="workspace-name" value={workspaceName} maxLength={60} onChange={(e) => setWorkspaceName(e.target.value)} />
+                            </div>
+                            <SaveButton busy={savingWorkspace} disabled={!currentWorkspace || workspaceName.trim() === currentWorkspace.name} />
+                        </form>
+                    </CardContent>
+                </Card>
 
-                    <TabsContent value="workspace">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Workspace Settings</CardTitle>
-                                <CardDescription className='text-muted-foreground'>Manage your workspace configuration</CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
+                {/* Appearance */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Appearance</CardTitle>
+                        <CardDescription>Choose how the dashboard looks on this device.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-3 sm:max-w-sm">
+                            {([['light', 'Light', Sun], ['dark', 'Dark', Moon]] as const).map(([value, label, Icon]) => {
+                                const selected = (value === 'dark') === isDark;
+                                return (
+                                    <button key={value} type="button" role="radio" aria-checked={selected} onClick={() => setTheme(value)}
+                                        className={cn('flex items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium transition-colors cursor-pointer',
+                                            selected ? 'border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400' : 'border-border text-muted-foreground hover:bg-muted')}>
+                                        <Icon className="h-4 w-4" /> {label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Password */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{account?.hasPassword === false ? 'Set a password' : 'Change password'}</CardTitle>
+                        <CardDescription>
+                            {account?.hasPassword === false
+                                ? 'You signed up with a social account. Add a password to also sign in with your email.'
+                                : 'Use at least 8 characters.'}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={savePassword} className="space-y-4">
+                            {account?.hasPassword !== false && (
                                 <div className="space-y-2">
-                                    <Label htmlFor="workspace-name">Workspace Name</Label>
-                                    <Input id="workspace-name" defaultValue={currentWorkspace?.name} />
+                                    <Label htmlFor="current-password">Current password</Label>
+                                    <Input id="current-password" type={showPasswords ? 'text' : 'password'} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" />
+                                </div>
+                            )}
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-2">
+                                    <Label htmlFor="new-password">New password</Label>
+                                    <Input id="new-password" type={showPasswords ? 'text' : 'password'} value={newPassword} minLength={8} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="workspace-slug">Workspace URL</Label>
-                                    <div className="flex">
-                                        <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-input bg-muted text-foreground text-sm">
-                                            chalpy.ai/
-                                        </span>
-                                        <Input id="workspace-slug" defaultValue={currentWorkspace?.slug} className="rounded-l-none" />
-                                    </div>
+                                    <Label htmlFor="confirm-password">Confirm new password</Label>
+                                    <Input id="confirm-password" type={showPasswords ? 'text' : 'password'} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
                                 </div>
-                                <Button className='bg-orange-600 cursor-pointer hover:bg-orange-700 transition-colors duration-100'>Save Changes</Button>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    <TabsContent value="billing">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Current Plan</CardTitle>
-                                <CardDescription className='text-muted-foreground'>You're currently on the Pro plan</CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                <div className="flex items-center justify-between p-4 rounded-lg bg-orange-500/5 border border-orange-500/20">
-                                    <div>
-                                        <p className="font-semibold text-orange-500">Pro Plan</p>
-                                        <p className="text-sm text-orange-700">$29/month · Billed monthly</p>
-                                    </div>
-                                    <Button className='cursor-pointer bg-orange-600 transition-colors duration-150 hover:bg-orange-700'>Manage Plan</Button>
-                                </div>
-
-                                <div className="space-y-3">
-                                    <h4 className="font-medium">Usage This Month</h4>
-                                    <div className="space-y-2">
-                                        <div className="flex justify-between text-sm">
-                                            <span className="text-muted-foreground">Messages</span>
-                                            <span className="text-foreground">4,521 / 10,000</span>
-                                        </div>
-                                        <div className="h-2 bg-muted rounded-full overflow-hidden">
-                                            <div className="h-full bg-orange-600 rounded-full" style={{ width: '45%' }} />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <div className="flex justify-between text-sm">
-                                            <span className="text-muted-foreground">Chatbots</span>
-                                            <span className="text-foreground">2 / 5</span>
-                                        </div>
-                                        <div className="h-2 bg-muted rounded-full overflow-hidden">
-                                            <div className="h-full bg-orange-600 rounded-full" style={{ width: '40%' }} />
-                                        </div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    <TabsContent value="api">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>API Keys</CardTitle>
-                                <CardDescription className='text-muted-foreground'>Manage your API access tokens</CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="p-4 rounded-lg border border-border">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <p className="font-medium text-foreground">Production Key</p>
-                                        <Button className='bg-secondary hover:bg-secondary/80 cursor-pointer transition-colors duration-150 text-secondary-foreground' size="sm">Regenerate</Button>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <code className="flex-1 px-3 py-2 rounded bg-muted text-sm font-mono text-muted-foreground">
-                                            bf_live_••••••••••••••••••••••••
-                                        </code>
-                                        <Button className='bg-orange-500 hover:bg-orange-700 transition-colors duration-150 cursor-pointer' size="sm"><Clipboard className='mr-1' /> Copy</Button>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground mt-2">
-                                        Created Jan 15, 2024 · Last used 2 hours ago
-                                    </p>
-                                </div>
-
-                                <Button className='bg-secondary transition-colors duration-150 cursor-pointer hover:bg-secondary/80 text-secondary-foreground'>
-                                    <Key className="w-4 h-4 mr-2" />
-                                    Create New Key
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <SaveButton busy={savingPassword} disabled={!newPassword}>{account?.hasPassword === false ? 'Set password' : 'Change password'}</SaveButton>
+                                <Button type="button" variant="ghost" className="cursor-pointer text-muted-foreground" onClick={() => setShowPasswords(s => !s)}>
+                                    {showPasswords ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
+                                    {showPasswords ? 'Hide' : 'Show'} passwords
                                 </Button>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-                </Tabs>
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
 
-            </motion.div>
+                {/* Usage */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Usage</CardTitle>
+                        <CardDescription>Chalpy AI is free to use. Each chatbot uses its own AI provider key, and document search runs locally at no cost.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                            {[
+                                ['Chatbots', stats?.totals.chatbots],
+                                ['Documents', stats?.totals.files],
+                                ['Messages (7 days)', stats?.usage.messages],
+                                ['Tokens (7 days)', stats?.usage.tokens],
+                            ].map(([label, value]) => (
+                                <div key={label as string} className="rounded-lg bg-muted p-3">
+                                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                                    <dd className="mt-1 text-xl font-semibold tabular-nums text-foreground">{value === undefined ? '…' : Number(value).toLocaleString()}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                        <p className="mt-3 text-xs text-muted-foreground">Token counts are estimates (about 4 characters per token).</p>
+                    </CardContent>
+                </Card>
 
+                {/* Danger zone */}
+                <Card className="border-red-500/40">
+                    <CardHeader>
+                        <CardTitle className="text-red-600 dark:text-red-400">Delete account</CardTitle>
+                        <CardDescription>Permanently deletes your account, workspace, chatbots, documents and usage history. Embedded chatbots stop working immediately. This cannot be undone.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button type="button" className="bg-red-600 text-white hover:bg-red-700 cursor-pointer" onClick={() => { setConfirmEmail(''); setDeleteOpen(true); }}>
+                            Delete account
+                        </Button>
+                    </CardContent>
+                </Card>
+
+            </div>
+
+            <Dialog open={deleteOpen} onOpenChange={(o) => !deleting && setDeleteOpen(o)}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-foreground"><TriangleAlert className="h-5 w-5 text-red-500" /> Delete your account?</DialogTitle>
+                        <DialogDescription>This removes everything permanently. Type <span className="font-medium text-foreground">{account?.email}</span> to confirm.</DialogDescription>
+                    </DialogHeader>
+                    <Input aria-label="Confirm your email" value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} placeholder={account?.email} autoComplete="off" />
+                    <DialogFooter className="gap-2">
+                        <Button type="button" disabled={deleting} className="bg-secondary text-secondary-foreground hover:bg-secondary/80 cursor-pointer" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+                        <Button type="button" disabled={deleting || confirmEmail.trim().toLowerCase() !== account?.email.toLowerCase()} className="bg-red-600 text-white hover:bg-red-700 cursor-pointer" onClick={deleteAccount}>
+                            {deleting && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+                            Delete forever
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
         </SidebarContainer>
     );
-
 }
-
-export default Settings

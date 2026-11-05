@@ -32,6 +32,8 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
     matcher: [
-        "/((?!_next/static|_next/image|favicon.ico|widget|embed|v1/embed).*)",
+        // Skip Next internals, the embeddable widget, and any public file (anything with an extension:
+        // robots.txt, sitemap.xml, images, widget.min.js), so crawlers and social previews can reach them.
+        "/((?!_next/static|_next/image|v1/embed|.*\\.[a-zA-Z0-9]+$).*)",
     ],
 };

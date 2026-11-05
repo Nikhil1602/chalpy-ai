@@ -1,4 +1,4 @@
-import { handleChat, sanitizeHistory } from "@/lib/chat-handler";
+import { handleChat, sanitizeConversationId, sanitizeHistory } from "@/lib/chat-handler";
 import { prisma } from "@/lib/prisma";
 import { requireWorkspace } from "@/lib/session";
 
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
 
     try {
 
-        const { chatbotId, message, history } = await req.json();
+        const { chatbotId, message, history, conversationId } = await req.json();
 
         if (!chatbotId) {
             return new Response("chatbotId is required", { status: 400 });
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
             return new Response("Chatbot not found", { status: 404 });
         }
 
-        return handleChat({ chatbot, message: String(message ?? ""), history: sanitizeHistory(history) });
+        return handleChat({ chatbot, message: String(message ?? ""), history: sanitizeHistory(history), source: "playground", conversationId: sanitizeConversationId(conversationId) });
 
     } catch (error) {
 

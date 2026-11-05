@@ -4,11 +4,13 @@ import { searchChunks } from "@/lib/indexing";
 import { decryptSecret } from "@/lib/crypto";
 import { ALLOWED_TONES } from "@/lib/constants";
 import { Tone } from "@/types";
+import { prisma } from "@/lib/prisma";
 
 export const MAX_MESSAGE_LENGTH = 4000;
 const MAX_HISTORY_TURNS = 10;
 
 export type ChatbotForChat = {
+    id: string;
     name: string;
     role: string;
     workspaceId: string;
@@ -43,11 +45,25 @@ function textResponse(text: string, status = 200) {
     return new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
+/* Accept only a short opaque id from the client (no personal data). */
+export function sanitizeConversationId(value: unknown): string | null {
+    return typeof value === "string" && /^[A-Za-z0-9-]{8,64}$/.test(value) ? value : null;
+}
+
+/* Usage stats for the dashboard. Never blocks or fails the chat. */
+async function logMessage(data: { workspaceId: string; chatbotId: string; source: "widget" | "playground"; conversationId: string | null; promptTokens: number; completionTokens: number }) {
+    try {
+        await prisma.messageLog.create({ data });
+    } catch (e) {
+        console.warn("Could not record message usage:", e instanceof Error ? e.message.split("\n")[0] : e);
+    }
+}
+
 function estimateTokens(text: string) {
     return Math.ceil(text.length / 4);
 }
 
-export async function handleChat({ chatbot, message, history = [] }: { chatbot: ChatbotForChat; message: string; history?: ChatTurn[] }) {
+export async function handleChat({ chatbot, message, history = [], source, conversationId = null }: { chatbot: ChatbotForChat; message: string; history?: ChatTurn[]; source: "widget" | "playground"; conversationId?: string | null }) {
 
     if (!message?.trim()) {
         return textResponse("Message is required.", 400);
@@ -158,6 +174,10 @@ export async function handleChat({ chatbot, message, history = [] }: { chatbot: 
             })}`));
 
             controller.close();
+
+            if (fullResponse) {
+                await logMessage({ workspaceId: chatbot.workspaceId, chatbotId: chatbot.id, source, conversationId, promptTokens, completionTokens });
+            }
 
         },
     });

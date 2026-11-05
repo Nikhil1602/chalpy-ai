@@ -126,6 +126,19 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
 
     const close = () => setIsOpen(false);   // iframe shrinks after the exit animation (onExitComplete)
 
+    // Host page can open the chat via window.ChalpyWidget.open() (widget.min.js).
+    useEffect(() => {
+        if (!bot || isOpen) return;
+        const onHostOpen = (e: MessageEvent) => {
+            if (e.source === window.parent && e.data?.source === "chalpy-host" && e.data.type === "open") {
+                postLayout("open");
+                setIsOpen(true);
+            }
+        };
+        window.addEventListener("message", onHostOpen);
+        return () => window.removeEventListener("message", onHostOpen);
+    }, [bot, isOpen, postLayout]);
+
     useEffect(() => {
         if (!isOpen) return;
         if (!compact) setTimeout(() => inputRef.current?.focus(), 250);

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useWorkspace } from '@/store/WorkspaceContext';
+import { useStats } from '@/hooks';
 import { Bot, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -16,6 +17,7 @@ const Chatbot = () => {
 
     const { chatbots, deleteChatbot, isChatbotsLoading, getAllChatbots } = useWorkspace();
     const router = useRouter();
+    const { data: stats } = useStats();
 
     useEffect(() => {
 
@@ -58,7 +60,7 @@ const Chatbot = () => {
                         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-6">
                             {chatbots.map((chatbot, index) => (
                                 <div key={chatbot.id}>
-                                    <ChatbotCard deleteChatbot={deleteChatbot} chatbot={chatbot} index={index} />
+                                    <ChatbotCard deleteChatbot={deleteChatbot} chatbot={chatbot} index={index} messages7d={stats?.usage.perBot[chatbot.id] ?? (stats ? 0 : undefined)} />
                                 </div>
                             ))}
                         </div>
