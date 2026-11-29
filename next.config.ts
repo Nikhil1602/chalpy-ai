@@ -20,10 +20,16 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // onnxruntime-node picks its binary by platform at runtime, which the file tracer can't follow.
-  // Ship exactly the two CPU files it needs (~45MB) with the routes that compute embeddings.
+  // @huggingface/transformers loads onnxruntime-node with createRequire(), and onnxruntime-node picks
+  // its binary by platform at runtime: the file tracer follows neither. Ship the package's own JS,
+  // its onnxruntime-common dependency and exactly the two CPU files it needs (~45MB) with the routes
+  // that compute embeddings. Without the JS files Vercel fails with "Cannot find module 'onnxruntime-node'".
   outputFileTracingIncludes: Object.fromEntries(
     ["/api/upload", "/api/index-document", "/api/chat", "/api/public/chat/**"].map(route => [route, [
+      "node_modules/onnxruntime-node/package.json",
+      "node_modules/onnxruntime-node/dist/*.js",
+      "node_modules/onnxruntime-common/package.json",
+      "node_modules/onnxruntime-common/dist/**",
       "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/onnxruntime_binding.node",
       "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime.so*",
     ]]),
