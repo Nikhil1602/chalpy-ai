@@ -57,6 +57,9 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
 
     const [bot, setBot] = useState<PublicBot | null>(null);
     const [isOpen, setIsOpen] = useState(false);
+    // True from opening until the panel's close animation has finished. The launcher only comes
+    // back after that, once the host has shrunk the iframe, so it never flashes mid-screen.
+    const [panelMounted, setPanelMounted] = useState(false);
     const [input, setInput] = useState("");
     // Read from the browser on first render. Safe for hydration because nothing is rendered
     // until the bot config has loaded on the client.
@@ -123,6 +126,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
 
     const open = () => {
         postLayout("open");          // grow the iframe first, then animate the panel in
+        setPanelMounted(true);
         setIsOpen(true);
     };
 
@@ -134,6 +138,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
         const onHostOpen = (e: MessageEvent) => {
             if (e.source === window.parent && e.data?.source === "chalpy-host" && e.data.type === "open") {
                 postLayout("open");
+                setPanelMounted(true);
                 setIsOpen(true);
             }
         };
@@ -194,10 +199,11 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
     const top = position.startsWith("top");
     const left = position.endsWith("left");
 
-    // In the iframe the host sizes us, so fill it. Opened directly (share link), pin to a corner.
-    const launcherBox: React.CSSProperties = embedded
-        ? { position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }
-        : { position: "fixed", [top ? "top" : "bottom"]: 20, [left ? "left" : "right"]: 20 };
+    // Pin the launcher to its corner. In the iframe that's 10px in (the host leaves 10px around the
+    // launcher), so it sits in the same place whether the iframe is launcher-sized or still panel-sized
+    // while it resizes; centring it made it jump across the screen on open and close.
+    const launcherInset = embedded ? 10 : 20;
+    const launcherBox: React.CSSProperties = { position: "fixed", [top ? "top" : "bottom"]: launcherInset, [left ? "left" : "right"]: launcherInset };
 
     const panelBox: React.CSSProperties = embedded
         ? { position: "fixed", inset: 0 }
@@ -209,7 +215,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
         <div style={{ fontFamily: fontStack(config.fontFamily) }}>
 
             <AnimatePresence>
-                {!isOpen && (
+                {!isOpen && !panelMounted && (
                     <div style={launcherBox}>
                         <motion.button
                             key="launcher"
@@ -234,7 +240,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
                 )}
             </AnimatePresence>
 
-            <AnimatePresence onExitComplete={() => postLayout("closed")}>
+            <AnimatePresence onExitComplete={() => { postLayout("closed"); setPanelMounted(false); }}>
                 {isOpen && (
                     <motion.div
                         key="panel"

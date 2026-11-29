@@ -408,3 +408,10 @@
     animation: float 6s ease-in-out infinite;
   }
 }
+
+/* Lift only the closed launcher above the phone bottom tab bar (hidden from lg up). */
+@media (max-width: 1023px) {
+  iframe[data-chalpy-state="closed"] {
+    bottom: calc(66px + env(safe-area-inset-bottom)) !important;
+  }
+}
