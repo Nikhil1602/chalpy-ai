@@ -270,7 +270,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
                         exit={{ opacity: 0, y: top ? -16 : 16, scale: 0.98 }}
                         transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
                         className="flex flex-col overflow-hidden"
-                        style={{ ...panelBox, borderRadius: fullScreen ? 0 : radius, backgroundColor: bg, color: text, boxShadow: panelShadow, border: fullScreen ? "none" : `1px solid ${lineColor}` }}
+                        style={{ ...panelBox, borderRadius: fullScreen ? 0 : radius, backgroundColor: bg, color: text, boxShadow: panelShadow, border: "none" }}
                     >
 
                         {/* Header */}
@@ -301,7 +301,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
                         <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-2.5" aria-live="polite">
                             {messages.map((msg) => (
                                 <motion.div key={msg.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
-                                    <div className="max-w-[85%] px-3 py-2 text-sm leading-relaxed break-words" style={{ borderRadius: Math.max(8, radius * 0.75), backgroundColor: msg.role === "user" ? accent : bubbleBg, color: msg.role === "user" ? "#ffffff" : text }}>
+                                    <div className="max-w-[85%] px-3 py-2 text-sm leading-relaxed" style={{ borderRadius: Math.max(8, radius * 0.75), backgroundColor: msg.role === "user" ? accent : bubbleBg, color: msg.role === "user" ? "#ffffff" : text }}>
                                         <MarkdownRenderer content={msg.content} />
                                     </div>
                                     {/* Was this helpful? (answers only) */}
@@ -365,7 +365,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
                                 enterKeyHint="send"
                                 autoComplete="off"
                                 // 16px prevents iOS Safari from zooming in on focus
-                                className="flex-1 min-w-0 bg-transparent outline-none text-base py-1.5 placeholder:opacity-60"
+                                className="flex-1 min-w-0 bg-transparent outline-none text-sm py-1.5 placeholder:opacity-60"
                                 style={{ color: text }}
                             />
                             <button type="submit" aria-label="Send message" disabled={!input.trim() || isMsgLoading || !online} className="h-10 w-10 shrink-0 cursor-pointer rounded-full flex items-center justify-center text-white transition-opacity disabled:opacity-40 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-offset-1" style={{ backgroundColor: accent }}>
@@ -373,8 +373,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
                             </button>
                         </form>
 
-                        <p className="text-center text-[11px] pb-1.5 shrink-0" style={{ color: text }}>
-                            {bot.saveTranscripts !== false && <span className="opacity-50">Chats may be saved to improve answers · </span>}
+                        <p className="text-center text-[9px] tracking-wider pb-1.5 shrink-0" style={{ color: text }}>
                             <a href="/" target="_blank" rel="noopener noreferrer" className="opacity-50 hover:opacity-80">Powered by Chalpy AI</a>
                         </p>
 
