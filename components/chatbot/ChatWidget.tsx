@@ -65,7 +65,10 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
     // until the bot config has loaded on the client.
     const isBrowser = typeof window !== "undefined";
     const [embedded] = useState(() => (isBrowser ? window.self !== window.top : true));
+    // Phone-sized? Only meaningful when opened directly (share link). Inside the iframe the window is
+    // panel-sized, so there the host page (widget.min.js) tells us instead, via `host` below.
     const [compact, setCompact] = useState(() => (isBrowser ? window.innerWidth < 480 : false));
+    const [host, setHost] = useState<{ mobile: boolean; margin: number }>({ mobile: false, margin: 0 });
     const [online, setOnline] = useState(() => (isBrowser ? navigator.onLine : true));
     const welcome = typeof bot?.configuration?.welcomeMessage === "string" ? bot.configuration.welcomeMessage : null;
     const { messages, isMsgLoading, sendMessage, sendFeedback } = useChat(chatbotId, "public", welcome);
@@ -82,6 +85,18 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
         if (window.parent === window) return;
         window.parent.postMessage({ source: "chalpy", type: "layout", state, position, launcherSize, title: bot ? `Chat with ${bot.name}` : undefined }, "*");
     }, [position, launcherSize, bot]);
+
+    // The host page reports the real screen size and the margin it leaves around the panel.
+    useEffect(() => {
+        if (!embedded) return;
+        const onFrame = (e: MessageEvent) => {
+            if (e.source !== window.parent || e.data?.source !== "chalpy-host" || e.data.type !== "frame") return;
+            const margin = typeof e.data.margin === "number" ? Math.min(32, Math.max(0, e.data.margin)) : 0;
+            setHost({ mobile: e.data.mobile === true, margin });
+        };
+        window.addEventListener("message", onFrame);
+        return () => window.removeEventListener("message", onFrame);
+    }, [embedded]);
 
     // Environment: inside an iframe? phone-sized? online?
     useEffect(() => {
@@ -148,7 +163,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
 
     useEffect(() => {
         if (!isOpen) return;
-        if (!compact) setTimeout(() => inputRef.current?.focus(), 250);
+        if (!(embedded ? host.mobile : compact)) setTimeout(() => inputRef.current?.focus(), 250);
         const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsOpen(false); };
         // The host page forwards Escape when focus is outside the iframe.
         const onHostMessage = (e: MessageEvent) => {
@@ -160,7 +175,7 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
             window.removeEventListener("keydown", onKey);
             window.removeEventListener("message", onHostMessage);
         };
-    }, [isOpen, compact]);
+    }, [isOpen, compact, embedded, host.mobile]);
 
     const submit = (e?: React.FormEvent) => {
         e?.preventDefault();
@@ -195,7 +210,8 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
         logoUrl: typeof launcherConfig.logoUrl === "string" ? launcherConfig.logoUrl : "",
     };
 
-    const fullScreen = compact && embedded;
+    // Full screen only on a real phone (embedded: as reported by the host; direct link: by our own width).
+    const fullScreen = embedded ? host.mobile : compact;
     const top = position.startsWith("top");
     const left = position.endsWith("left");
 
@@ -205,11 +221,14 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
     const launcherInset = embedded ? 10 : 20;
     const launcherBox: React.CSSProperties = { position: "fixed", [top ? "top" : "bottom"]: launcherInset, [left ? "left" : "right"]: launcherInset };
 
-    const panelBox: React.CSSProperties = embedded
+    // Embedded: fill the iframe, leaving the margin the host reserved for the shadow (none on phones).
+    const panelBox: React.CSSProperties = fullScreen
         ? { position: "fixed", inset: 0 }
-        : compact
-            ? { position: "fixed", inset: 0 }
+        : embedded
+            ? { position: "fixed", inset: host.margin }
             : { position: "fixed", [top ? "top" : "bottom"]: 20, [left ? "left" : "right"]: 20, width: 380, height: "min(640px, calc(100vh - 40px))" };
+    // A shadow that fits inside the host's margin, plus a hairline edge so the panel stands out on white pages.
+    const panelShadow = fullScreen ? "none" : "0 10px 24px -6px rgba(0,0,0,0.28), 0 2px 6px rgba(0,0,0,0.10)";
 
     return (
         <div style={{ fontFamily: fontStack(config.fontFamily) }}>
@@ -250,8 +269,8 @@ export function ChatWidget({ chatbotId }: { chatbotId: string }) {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: top ? -16 : 16, scale: 0.98 }}
                         transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
-                        className="flex flex-col overflow-hidden shadow-2xl"
-                        style={{ ...panelBox, borderRadius: fullScreen || (compact && !embedded) ? 0 : radius, backgroundColor: bg, color: text }}
+                        className="flex flex-col overflow-hidden"
+                        style={{ ...panelBox, borderRadius: fullScreen ? 0 : radius, backgroundColor: bg, color: text, boxShadow: panelShadow, border: fullScreen ? "none" : `1px solid ${lineColor}` }}
                     >
 
                         {/* Header */}
